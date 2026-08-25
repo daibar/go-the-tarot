@@ -153,22 +153,34 @@ func tableauGrid(r *Reading, opts options) string {
 }
 
 // summaryBlock is a plain-text recap of every position and what landed there,
-// for a spread whose tableau is meant to be read as a worldbuilding aid
-// rather than walked through card by card. The one-line interpretation is the
-// spread's own (NoteShort, from worldbuilding_notes.go, not the general card
-// guide); the fuller version of it sits on the card's own page.
+// for a spread whose tableau is meant to be read at a glance rather than
+// walked through card by card.
 func summaryBlock(r *Reading) string {
 	var sb strings.Builder
 	sb.WriteString(" Summary:\n")
 	for i, p := range r.Positions {
 		line := fmt.Sprintf("%d. %s: %s", i+1, positionLabel(p), p.title())
-		if p.NoteShort != "" {
-			line += " - " + p.NoteShort
+		if note := summaryNote(p); note != "" {
+			line += " - " + note
 		}
 		sb.WriteString(indent(wrap(line, wrapWidth), "  ") + "\n")
 	}
 	sb.WriteString(" \n")
 	return sb.String()
+}
+
+// summaryNote is a tableau summary line's one-line interpretation: the
+// spread's own hook if it has one (worldbuilding, from worldbuilding_notes.go
+// — the fuller version of it sits on the card's own page), or else the
+// opening sentence of the same guide summary explore mode shows.
+func summaryNote(p Position) string {
+	if p.NoteShort != "" {
+		return p.NoteShort
+	}
+	if p.Notes == nil {
+		return ""
+	}
+	return firstSentence(p.Notes.Summary(p.Card.Reversed))
 }
 
 // positionLabel strips the "Card N: " prefix a position's label carries,
@@ -200,14 +212,15 @@ func cellHeight(opts options) int {
 	return min(max(min(byWidth, byHeight), minCellArt), maxCellArt)
 }
 
-// cellFor is one card of the tableau: its picture, numbered underneath.
+// cellFor is one card of the tableau: its picture, numbered underneath, with
+// the position it landed in named alongside it.
 func cellFor(i int, p Position, height int, opts options) []string {
 	art := photoLines(p, options{art: artPhoto, height: height, color: opts.color})
 	if len(art) == 0 {
 		art = sketchLines(p, options{art: artSketch})
 	}
 	width := max(columnWidth(art), 8)
-	caption := fmt.Sprintf("%d. %s", i+1, p.Card.Name)
+	caption := fmt.Sprintf("%d. %s (%s)", i+1, p.Card.Name, positionLabel(p))
 	if p.Card.Reversed {
 		caption += " (rev)"
 	}

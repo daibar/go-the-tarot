@@ -60,9 +60,10 @@ func (s *Spread) Len() int {
 
 // celticSpread is the ten card Celtic cross, the layout the bash version drew.
 var celticSpread = &Spread{
-	Key:   "celtic",
-	Title: "Celtic cross",
-	Blurb: "ten cards, the full spread",
+	Key:       "celtic",
+	Title:     "Celtic cross",
+	Blurb:     "ten cards, the full spread",
+	Summarize: true,
 	Positions: []PositionDef{
 		{
 			Name:    "Card 1: The Present or The Self",
@@ -110,9 +111,10 @@ var celticSpread = &Spread{
 // threeSpread is the three card reading: what the matter shows you, what it
 // tells you, and what to take away from it.
 var threeSpread = &Spread{
-	Key:   "three",
-	Title: "Three card",
-	Blurb: "mirror, oracle, talisman",
+	Key:       "three",
+	Title:     "Three card",
+	Blurb:     "mirror, oracle, talisman",
+	Summarize: true,
 	Positions: []PositionDef{
 		{
 			Name:    "Card 1: The Mirror",

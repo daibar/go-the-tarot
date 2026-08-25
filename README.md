@@ -107,6 +107,16 @@ vi keys, `h`/`l` and `←`/`→` panning sideways. Typing a card's number opens 
 card there and then — `1`-`9`, with `0` for the tenth — and `backspace` brings
 you back to the layout.
 
+Every tableau captions a card with the position it landed in, in parentheses
+after the card's name — `3. Eight of Swords (The Past)` — in all three spreads.
+
+Every tableau also carries a summary block under the grid, one line per
+position. For the Celtic cross and the three card reading, that line is the
+opening sentence of the same guide summary explore mode shows for that card,
+upright or reversed — a succinct recap, not the worldbuilding supplement's
+interpretation, which only the worldbuilding spread's summary uses (see
+above).
+
 ### What is on a card
 
     The Hanged Man - XII in shadow (reversed)

@@ -275,12 +275,31 @@ func TestTableauSummaryListsEveryPosition(t *testing.T) {
 			t.Errorf("summary leaked the general guide's interpretation for %s", p.Card.Name)
 		}
 	}
-	// The Celtic cross is a personal reading, not a worldbuilding aid: no
-	// summary block clutters its tableau.
-	rng2 := rand.New(rand.NewSource(3))
-	cr := newReading(deck, newPile(deck, rng2, true), celticSpread, "", nil)
-	if celticOut := tableau(cr, options{art: artNone, cols: 100, rows: 40}); strings.Contains(celticOut, "Summary:") {
-		t.Error("celtic tableau should not carry a summary block")
+}
+
+// TestOtherSpreadsSummaryUsesTheGuideNotWorldbuilding covers the two spreads
+// that fall back to a succinct version of the general card guide (the same
+// text explore mode shows) rather than a spread-specific hook.
+func TestOtherSpreadsSummaryUsesTheGuideNotWorldbuilding(t *testing.T) {
+	deck := testDeck(t)
+	for seed, s := range map[int64]*Spread{4: celticSpread, 7: threeSpread} {
+		rng := rand.New(rand.NewSource(seed))
+		r := newReading(deck, newPile(deck, rng, true), s, "", nil)
+		out := tableau(r, options{art: artNone, cols: 100, rows: 40})
+		if !strings.Contains(out, "Summary:") {
+			t.Fatalf("%s tableau has no summary block", s.Key)
+		}
+		flat := strings.Join(strings.Fields(out), " ")
+		for i, p := range r.Positions {
+			if p.NoteShort != "" {
+				t.Fatalf("%s: %s positions should carry no worldbuilding note, got %q", s.Key, p.Card.Name, p.NoteShort)
+			}
+			want := strings.Join(strings.Fields(fmt.Sprintf("%d. %s: %s - %s",
+				i+1, positionLabel(p), p.title(), firstSentence(p.Notes.Summary(p.Card.Reversed)))), " ")
+			if !strings.Contains(flat, want) {
+				t.Errorf("%s: summary is missing %q\ngot:\n%s", s.Key, want, out)
+			}
+		}
 	}
 }
 
@@ -1026,11 +1045,22 @@ func TestTableauPlacesEveryCard(t *testing.T) {
 	opts := options{art: artPhoto, cols: 110, rows: 50}
 	lines := strings.Split(tableau(r, opts), "\n")
 
+	// The Celtic cross now carries a summary block too, whose lines are also
+	// numbered "1.", "2." and so on; the caption and band checks below care
+	// about the picture grid alone, so stop at the summary.
+	grid := lines
+	for i, l := range lines {
+		if strings.Contains(l, "Summary:") {
+			grid = lines[:i]
+			break
+		}
+	}
+
 	// Every card is captioned, once.
 	for i := range r.Positions {
 		want := fmt.Sprintf("%d.", i+1)
 		n := 0
-		for _, l := range lines {
+		for _, l := range grid {
 			n += strings.Count(l, want)
 		}
 		if n != 1 {
@@ -1041,7 +1071,7 @@ func TestTableauPlacesEveryCard(t *testing.T) {
 	// The bands hold what the Celtic cross expects: the cross around the
 	// centre, the staff climbing beside it.
 	band := func(caption string) int {
-		for i, l := range lines {
+		for i, l := range grid {
 			if strings.Contains(l, caption) {
 				return i
 			}
@@ -1072,14 +1102,41 @@ func TestTableauPlacesEveryCard(t *testing.T) {
 	}
 }
 
+// TestTableauCaptionsNameThePosition covers all three spreads: every card's
+// tableau caption is captioned with the position it landed in, in
+// parentheses after the card's name. It checks cellFor directly rather than
+// a composed grid, since neighboring cells sit side by side on the same
+// printed lines and would otherwise interleave when flattened for
+// comparison.
+func TestTableauCaptionsNameThePosition(t *testing.T) {
+	deck := testDeck(t)
+	for seed, s := range map[int64]*Spread{5: celticSpread, 8: threeSpread, 9: worldbuildingSpread} {
+		rng := rand.New(rand.NewSource(seed))
+		r := newReading(deck, newPile(deck, rng, true), s, "", nil)
+		for i, p := range r.Positions {
+			cell := cellFor(i, p, minCellArt, options{art: artNone})
+			caption := strings.Join(strings.Fields(strings.Join(cell, " ")), " ")
+			want := strings.Join(strings.Fields(fmt.Sprintf("%d. %s (%s)", i+1, p.Card.Name, positionLabel(p))), " ")
+			if !strings.Contains(caption, want) {
+				t.Errorf("%s: caption is missing %q, got %q", s.Key, want, caption)
+			}
+		}
+	}
+}
+
 func TestThreeCardTableauIsOneRow(t *testing.T) {
 	deck := testDeck(t)
 	for _, s := range []*Spread{threeSpread} {
 		rng := rand.New(rand.NewSource(7))
 		r := newReading(deck, newPile(deck, rng, true), s, "", nil)
 		lines := strings.Split(tableau(r, options{art: artPhoto, cols: 100, rows: 40}), "\n")
+		// The summary block below the grid is also numbered "1.", "2.", "3.";
+		// stop before it so the search only covers the picture grid.
 		row := -1
 		for i, l := range lines {
+			if strings.Contains(l, "Summary:") {
+				break
+			}
 			if strings.Contains(l, "1.") {
 				row = i
 			}
