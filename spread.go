@@ -1,11 +1,46 @@
 package main
 
+import "fmt"
+
 // PositionDef describes one slot in a spread: what it is called and what it
 // signifies.
 type PositionDef struct {
 	Name    string
 	Meaning string
+	Draw    []int // upright card numbers this position may draw from; nil means anywhere in the pile
+	// NoteFor, if set, looks up a spread-specific interpretation for whatever
+	// card lands here (short for the tableau summary, long for its own page),
+	// rather than relying on Meaning alone, which is the same for every card.
+	NoteFor func(cardName string, reversed bool) (short, long string)
 }
+
+// cardRange lists upright card numbers lo through hi, inclusive.
+func cardRange(lo, hi int) []int {
+	r := make([]int, 0, hi-lo+1)
+	for n := lo; n <= hi; n++ {
+		r = append(r, n)
+	}
+	return r
+}
+
+// The worldbuilding spread draws each position from a specific slice of the
+// deck rather than the shuffled pile at large: a suit's pip cards, the
+// court cards across every suit, or the Major Arcana. See number_cards.dat
+// for the numbering these ranges rely on.
+//
+// majorArcana runs 2-21 (The Magician through Judgement), not the full 1-22:
+// the Tarot Worldbuilding Spread supplement maps the trumps to a d20 roll,
+// leaving out The Fool and The World, so every Adventure Starter draw has a
+// quest waiting for it in worldbuilding_notes.go.
+var (
+	majorArcana   = cardRange(2, 21)
+	cupsPips      = cardRange(23, 32)
+	pentaclesPips = cardRange(37, 46)
+	swordsPips    = cardRange(51, 60)
+	wandsPips     = cardRange(65, 74)
+	courtCards    = append(append(append(
+		cardRange(33, 36), cardRange(47, 50)...), cardRange(61, 64)...), cardRange(75, 78)...)
+)
 
 // Spread is a named layout. Freeform and explore modes use no spread at all.
 type Spread struct {
@@ -13,6 +48,7 @@ type Spread struct {
 	Title     string
 	Blurb     string
 	Positions []PositionDef
+	Summarize bool // print a plain-text recap under the tableau grid
 }
 
 func (s *Spread) Len() int {
@@ -93,10 +129,113 @@ var threeSpread = &Spread{
 	},
 }
 
+const (
+	worldbuildingKey   = "worldbuilding"
+	worldbuildingTitle = "Worldbuilding spread"
+	worldbuildingBlurb = "starter, NPC, archetype, conflict, motivation, goal"
+
+	minPulls = 1
+	maxPulls = 3
+)
+
+// resolveCount validates a trumps/court cards count for the worldbuilding
+// spread: 0 (unset, from a flag never given) defaults to one pull; anything
+// else must be within the range on offer.
+func resolveCount(n int) (int, error) {
+	if n == 0 {
+		return minPulls, nil
+	}
+	if n < minPulls || n > maxPulls {
+		return 0, fmt.Errorf("want %d-%d, got %d", minPulls, maxPulls, n)
+	}
+	return n, nil
+}
+
+// worldbuildingSpreadFor builds a worldbuilding spread: trumps Adventure
+// Starters off the Major Arcana and courts NPCs off the court cards, ahead of
+// the fixed Character Archetype, Conflict, Motivation, and Goal & The World
+// positions. Each of trumps and courts is meant to be 1-3.
+func worldbuildingSpreadFor(trumps, courts int) *Spread {
+	type slot struct {
+		label, meaning string
+		draw           []int
+	}
+	var slots []slot
+	for i := 1; i <= trumps; i++ {
+		label := "Adventure Starter"
+		if trumps > 1 {
+			label = fmt.Sprintf("Adventure Starter (%d of %d)", i, trumps)
+		}
+		slots = append(slots, slot{label,
+			"Drawn from the Major Arcana. Each trump names a quest seed: the force or event setting this adventure in motion, from a rogue mage reshaping reality to the dead rising to settle unfinished business.",
+			majorArcana})
+	}
+	for i := 1; i <= courts; i++ {
+		label := "NPC"
+		if courts > 1 {
+			label = fmt.Sprintf("NPC (%d of %d)", i, courts)
+		}
+		slots = append(slots, slot{label,
+			"Drawn from the court cards, Page through King across all four suits. A specific person in the world: an ally, rival, mentor, or enemy, whose suit colors their domain and whose reversal turns them adversarial.",
+			courtCards})
+	}
+	slots = append(slots,
+		slot{"Character Archetype",
+			"Drawn from the Pentacles, Ace through Ten. A grounded character and the setting around them: who they are in the world, and the place - crossroads, stronghold, archive, estate - where they are found.",
+			pentaclesPips},
+		slot{"Conflict",
+			"Drawn from the Swords, Ace through Ten. The external struggle in play: a rivalry, a betrayal, a war, a theft - whatever is pulling the party into strife.",
+			swordsPips},
+		slot{"Motivation",
+			"Drawn from the Cups, Ace through Ten. What drives someone in this world from within: the longing, grief, or craving underneath their choices.",
+			cupsPips},
+		slot{"Goal & The World",
+			"Drawn from the Wands, Ace through Ten. What is being built, defended, or pursued, and the shape it gives the world around it.",
+			wandsPips},
+	)
+
+	positions := make([]PositionDef, len(slots))
+	for i, s := range slots {
+		positions[i] = PositionDef{
+			Name:    fmt.Sprintf("Card %d: %s", i+1, s.label),
+			Meaning: s.label + " - " + s.meaning,
+			Draw:    s.draw,
+			NoteFor: worldbuildingNote,
+		}
+	}
+	return &Spread{
+		Key:       worldbuildingKey,
+		Title:     worldbuildingTitle,
+		Blurb:     worldbuildingBlurb,
+		Positions: positions,
+		Summarize: true,
+	}
+}
+
+// worldbuildingSpreadFromFlags builds a worldbuilding spread from the
+// -trumps and -courts flags, validating them along the way.
+func worldbuildingSpreadFromFlags(f runFlags) (*Spread, error) {
+	trumps, err := resolveCount(f.trumps)
+	if err != nil {
+		return nil, fmt.Errorf("-trumps: %w", err)
+	}
+	courts, err := resolveCount(f.courts)
+	if err != nil {
+		return nil, fmt.Errorf("-courts: %w", err)
+	}
+	return worldbuildingSpreadFor(trumps, courts), nil
+}
+
+// worldbuildingSpread is the default shape offered from the mode menu: one
+// Adventure Starter, one NPC. -trumps and -courts (or the prompts chooseMode
+// asks) pull more of either, 1-3 each.
+var worldbuildingSpread = worldbuildingSpreadFor(minPulls, minPulls)
+
 var spreads = map[string]*Spread{
-	celticSpread.Key: celticSpread,
-	threeSpread.Key:  threeSpread,
+	celticSpread.Key:        celticSpread,
+	threeSpread.Key:         threeSpread,
+	worldbuildingSpread.Key: worldbuildingSpread,
 }
 
 // spreadOrder is how the spreads are offered, widest first.
-var spreadOrder = []*Spread{celticSpread, threeSpread}
+var spreadOrder = []*Spread{celticSpread, threeSpread, worldbuildingSpread}

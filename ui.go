@@ -50,13 +50,16 @@ func spreadNames() string {
 // plan is what the reader settled on: which mode, and for the carousel, how it
 // draws and how long each card stays up. reversals and query are set only when
 // the reader was asked; otherwise the flag, or whatever query is already
-// running, stands.
+// running, stands. trumps and courts are only meaningful for the
+// worldbuilding spread, and are always 1-3 by the time a plan is acted on.
 type plan struct {
 	mode      mode
 	ordered   bool
 	dwell     time.Duration
 	reversals *bool
 	query     *string
+	trumps    int
+	courts    int
 }
 
 // ui carries everything the interactive loops need.
@@ -90,11 +93,39 @@ func chooseMode(u *ui) (plan, bool) {
 		if p.query, ok = askQuery(u); !ok {
 			return plan{}, false
 		}
+		if m == mode(worldbuildingKey) {
+			if p.trumps, ok = askCount(u, "trumps (Major Arcana) for the Adventure Starter"); !ok {
+				return plan{}, false
+			}
+			if p.courts, ok = askCount(u, "court cards for the NPC"); !ok {
+				return plan{}, false
+			}
+		}
 		if p.reversals, ok = askReversals(u); !ok {
 			return plan{}, false
 		}
 	}
 	return p, true
+}
+
+// askCount asks how many cards, 1-3, to pull for a worldbuilding position
+// (of), defaulting to one if the reader just presses Enter.
+func askCount(u *ui, of string) (int, bool) {
+	for {
+		answer, ok := u.t.askLine(fmt.Sprintf(" How many %s? [%d-%d, default %d]: ", of, minPulls, maxPulls, minPulls))
+		if !ok || answer == keyQuit {
+			return 0, false
+		}
+		if answer == "" {
+			return minPulls, true
+		}
+		n, err := strconv.Atoi(answer)
+		if err != nil || n < minPulls || n > maxPulls {
+			u.t.print(fmt.Sprintf(" Pick a number from %d to %d.\n", minPulls, maxPulls))
+			continue
+		}
+		return n, true
+	}
 }
 
 // askQuery asks what a new reading is about, defaulting to whatever query is

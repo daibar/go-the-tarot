@@ -169,3 +169,32 @@ func (p *Pile) Draw() (Card, bool) {
 	}
 	return p.deck.card(n), true
 }
+
+// DrawFrom is like Draw, but restricted to upright card numbers in nums (a
+// nil or empty nums draws from anywhere in the pile, same as Draw). It finds
+// the first remaining card that qualifies and swaps it to the front of what
+// is left, so cards it skips over stay in the pile for later draws rather
+// than being discarded. The second return is false only if nothing left in
+// the pile matches.
+func (p *Pile) DrawFrom(nums []int) (Card, bool) {
+	if len(nums) == 0 {
+		return p.Draw()
+	}
+	allowed := make(map[int]bool, len(nums))
+	for _, n := range nums {
+		allowed[n] = true
+	}
+	for i := p.next; i < len(p.order); i++ {
+		if !allowed[p.order[i]] {
+			continue
+		}
+		p.order[i], p.order[p.next] = p.order[p.next], p.order[i]
+		n := p.order[p.next]
+		p.next++
+		if p.reversals && p.rng.Intn(2) == 1 {
+			n += deckSize
+		}
+		return p.deck.card(n), true
+	}
+	return Card{}, false
+}

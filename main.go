@@ -63,7 +63,7 @@ func main() {
 		}
 	}()
 	var (
-		modeFlag    = flag.String("mode", "", "reading to do: celtic, three, freeform, explore, or carousel (default: ask)")
+		modeFlag    = flag.String("mode", "", "reading to do: celtic, three, worldbuilding, freeform, explore, or carousel (default: ask)")
 		artFlag     = flag.String("art", string(artBoth), "card pictures: both, photo, sketch, or none")
 		reversals   = flag.Bool("reversals", true, "let cards come up reversed")
 		noReversals = flag.Bool("no-reversals", false, "draw every card upright (the same as -reversals=false)")
@@ -80,7 +80,9 @@ func main() {
 		export      = flag.Bool("export", false, "write the reading to ~/tarot_reading_DATE.txt and exit")
 		notesPath   = flag.String("notes", "", "path to a card guide markdown file (default: the embedded copy of tarot.md)")
 		card        = flag.Bool("card", false, "draw one random card, print it small with no text, and exit")
-		query       = flag.String("query", "", `the question you're asking, for the celtic and three modes (wrap it in double quotes)`)
+		query       = flag.String("query", "", `the question you're asking, for the celtic, three, and worldbuilding modes (wrap it in double quotes)`)
+		trumps      = flag.Int("trumps", 0, "worldbuilding mode: how many Major Arcana adventure starters to pull, 1-3 (0 = default to 1; the menu asks instead)")
+		courts      = flag.Int("courts", 0, "worldbuilding mode: how many court cards to pull as NPCs, 1-3 (0 = default to 1; the menu asks instead)")
 	)
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -96,6 +98,8 @@ Every mode and option can be reached from the command line, without the menu:
   %[1]s -mode celtic -no-reversals        upright ten card spread
   %[1]s -mode three -layout               three cards, straight to the tableau
   %[1]s -mode three -query "now what?"    three cards, with a question in mind
+  %[1]s -mode worldbuilding -trumps 2 -courts 3
+                                           two adventure starters, three NPCs
   %[1]s -mode freeform -reversals         keep drawing, reversals on
   %[1]s -mode carousel -dwell 90          a card every 90 seconds, in order
   %[1]s -mode carousel -random -dwell 30  ... drawn at random instead
@@ -126,6 +130,8 @@ Every mode and option can be reached from the command line, without the menu:
 		notesPath:   *notesPath,
 		noFancyMode: *noFancy,
 		card:        *card,
+		trumps:      *trumps,
+		courts:      *courts,
 	}); err != nil {
 		fmt.Fprintln(os.Stderr, "tarot:", err)
 		os.Exit(1)
@@ -141,6 +147,8 @@ type runFlags struct {
 	notesPath   string
 	noFancyMode bool
 	card        bool
+	trumps      int // worldbuilding mode only; 0 means "use the default"
+	courts      int
 }
 
 func run(modeFlag string, opts options, f runFlags) error {
@@ -181,9 +189,15 @@ func run(modeFlag string, opts options, f runFlags) error {
 
 	// The runs that never stop for input stay out of raw mode entirely.
 	if f.export || opts.noFancy {
-		s := spreads[string(mode(strings.ToLower(modeFlag)))]
-		if s == nil {
-			if modeFlag != "" && mode(strings.ToLower(modeFlag)) != modeCeltic {
+		m := mode(strings.ToLower(modeFlag))
+		var s *Spread
+		if m == mode(worldbuildingKey) {
+			var err error
+			if s, err = worldbuildingSpreadFromFlags(f); err != nil {
+				return err
+			}
+		} else if s = spreads[string(m)]; s == nil {
+			if modeFlag != "" && m != modeCeltic {
 				return fmt.Errorf("%s needs a terminal: use one of %s here", modeFlag, spreadNames())
 			}
 			s = celticSpread
@@ -261,6 +275,8 @@ func runMode(u *ui, p plan, base options) {
 	case modeExplore:
 		u.opts.detail = true // browsing the deck is what the notes are for
 		runExplore(u)
+	case mode(worldbuildingKey):
+		runSpread(u, worldbuildingSpreadFor(p.trumps, p.courts))
 	default:
 		runSpread(u, spreads[string(p.mode)])
 	}
@@ -309,6 +325,15 @@ func pickMode(u *ui, modeFlag string, f runFlags) (plan, error) {
 	m := mode(strings.ToLower(modeFlag))
 	p := plan{mode: m, ordered: !f.random, dwell: u.opts.dwell}
 	if _, ok := spreads[string(m)]; ok {
+		if m == mode(worldbuildingKey) {
+			var err error
+			if p.trumps, err = resolveCount(f.trumps); err != nil {
+				return plan{}, fmt.Errorf("-trumps: %w", err)
+			}
+			if p.courts, err = resolveCount(f.courts); err != nil {
+				return plan{}, fmt.Errorf("-courts: %w", err)
+			}
+		}
 		return p, nil
 	}
 	switch m {

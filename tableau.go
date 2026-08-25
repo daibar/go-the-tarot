@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -33,6 +34,46 @@ var layouts = map[string][]slot{
 	"three": {{0, 0}, {0, 1}, {0, 2}},
 }
 
+// worldbuildingLayout places a worldbuilding spread: however many Adventure
+// Starters were pulled along the top left, however many NPCs along the top
+// right, and the fixed Character Archetype, Conflict, Motivation, and Goal &
+// The World row underneath. The top row widens to fit both groups without
+// them overlapping when more than one of either was pulled.
+func worldbuildingLayout(s *Spread) []slot {
+	var trumps, courts int
+	for _, def := range s.Positions {
+		switch {
+		case slices.Equal(def.Draw, majorArcana):
+			trumps++
+		case slices.Equal(def.Draw, courtCards):
+			courts++
+		}
+	}
+	width := max(4, trumps+courts)
+	places := make([]slot, 0, len(s.Positions))
+	for c := range trumps {
+		places = append(places, slot{0, c})
+	}
+	for c := range courts {
+		places = append(places, slot{0, width - courts + c})
+	}
+	for c := range 4 {
+		places = append(places, slot{1, c})
+	}
+	return places
+}
+
+// layoutFor returns the tableau slots for a spread: the fixed table above for
+// most spreads, or a shape computed on the spot for the worldbuilding spread,
+// whose position count varies with how many trumps and court cards were
+// pulled.
+func layoutFor(s *Spread) []slot {
+	if s.Key == worldbuildingKey {
+		return worldbuildingLayout(s)
+	}
+	return layouts[s.Key]
+}
+
 const (
 	tableauGap = 2
 	minCellArt = 4
@@ -44,8 +85,8 @@ func hasLayout(s *Spread) bool {
 	if s == nil {
 		return false
 	}
-	l, ok := layouts[s.Key]
-	return ok && len(l) >= len(s.Positions)
+	l := layoutFor(s)
+	return l != nil && len(l) >= len(s.Positions)
 }
 
 // tableau draws the whole reading at once, every card pictured in its place.
@@ -60,7 +101,7 @@ func tableau(r *Reading, opts options) string {
 // header once for the whole file, ahead of the journal entry and the layout
 // alike, so the two never print one twice between them.
 func tableauGrid(r *Reading, opts options) string {
-	places := layouts[r.Spread.Key]
+	places := layoutFor(r.Spread)
 
 	rows, cols := 0, 0
 	for i := range r.Positions {
@@ -104,8 +145,39 @@ func tableauGrid(r *Reading, opts options) string {
 		}
 		sb.WriteString(indent(strings.Join(band, "\n"), " ") + "\n \n")
 	}
+	if r.Spread.Summarize {
+		sb.WriteString(summaryBlock(r))
+	}
 	sb.WriteString(divider + "\n")
 	return sb.String()
+}
+
+// summaryBlock is a plain-text recap of every position and what landed there,
+// for a spread whose tableau is meant to be read as a worldbuilding aid
+// rather than walked through card by card. The one-line interpretation is the
+// spread's own (NoteShort, from worldbuilding_notes.go, not the general card
+// guide); the fuller version of it sits on the card's own page.
+func summaryBlock(r *Reading) string {
+	var sb strings.Builder
+	sb.WriteString(" Summary:\n")
+	for i, p := range r.Positions {
+		line := fmt.Sprintf("%d. %s: %s", i+1, positionLabel(p), p.title())
+		if p.NoteShort != "" {
+			line += " - " + p.NoteShort
+		}
+		sb.WriteString(indent(wrap(line, wrapWidth), "  ") + "\n")
+	}
+	sb.WriteString(" \n")
+	return sb.String()
+}
+
+// positionLabel strips the "Card N: " prefix a position's label carries,
+// leaving just what it signifies ("Adventure Starter", "NPC", ...).
+func positionLabel(p Position) string {
+	if _, label, ok := strings.Cut(p.Label, ": "); ok {
+		return label
+	}
+	return p.Label
 }
 
 // cellHeight picks the picture size for a tableau. Every spread uses the size a

@@ -50,6 +50,15 @@ func wrap(text string, width int) string {
 	return strings.Join(out, "\n")
 }
 
+// firstSentence is the opening sentence of a passage: enough to interpret a
+// card at a glance, leaving the rest of the guide's summary for its own page.
+func firstSentence(text string) string {
+	if i := strings.Index(text, ". "); i != -1 {
+		return text[:i+1]
+	}
+	return text
+}
+
 // indent puts prefix in front of every line.
 func indent(text, prefix string) string {
 	lines := strings.Split(text, "\n")
@@ -156,6 +165,9 @@ func cardText(p Position, opts options, width int) []string {
 		sb.WriteString(para(p.Notes.Imagery, width))
 	}
 	sb.WriteString(para(p.Meaning, width))
+	if p.NoteLong != "" {
+		sb.WriteString(para("Worldbuilding: "+p.NoteLong, width))
+	}
 
 	orientation := "Upright: "
 	if p.Card.Reversed {

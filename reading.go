@@ -8,11 +8,13 @@ import (
 
 // Position is one card in a reading, in the slot it landed in.
 type Position struct {
-	Label   string // where it sits: "Card 1: The Past", "Suit of Wands"
-	Draw    int    // which draw it was from the pile, 0 outside freeform
-	Meaning string // what the position itself signifies
-	Card    Card
-	Notes   *CardNotes
+	Label     string // where it sits: "Card 1: The Past", "Suit of Wands"
+	Draw      int    // which draw it was from the pile, 0 outside freeform
+	Meaning   string // what the position itself signifies
+	Card      Card
+	Notes     *CardNotes
+	NoteShort string // a spread-specific one-line interpretation, e.g. the worldbuilding supplement's quest/archetype hook; "" outside spreads that define one
+	NoteLong  string // the fuller version of NoteShort, shown on the card's own page
 }
 
 // heading names the card: the canonical name, with the trump's roman numeral,
@@ -83,6 +85,9 @@ func place(deck *Deck, c Card, def *PositionDef) Position {
 	if def != nil {
 		p.Label = def.Name
 		p.Meaning = def.Meaning
+		if def.NoteFor != nil {
+			p.NoteShort, p.NoteLong = def.NoteFor(c.Name, c.Reversed)
+		}
 	}
 	return p
 }
@@ -94,11 +99,12 @@ func newReading(deck *Deck, pile *Pile, s *Spread, query string, progress func(i
 		if progress != nil {
 			progress(i + 1)
 		}
-		card, ok := pile.Draw()
+		def := &s.Positions[i]
+		card, ok := pile.DrawFrom(def.Draw)
 		if !ok {
 			break
 		}
-		r.Positions = append(r.Positions, place(deck, card, &s.Positions[i]))
+		r.Positions = append(r.Positions, place(deck, card, def))
 	}
 	return r
 }

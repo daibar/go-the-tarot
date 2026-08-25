@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,6 +138,29 @@ func TestNoReversals(t *testing.T) {
 	}
 }
 
+func TestPileDrawFromRestrictsTheSuit(t *testing.T) {
+	deck := testDeck(t)
+	pile := newPile(deck, rand.New(rand.NewSource(9)), true)
+	allowed := cardRange(37, 46) // Ace-Ten of Pentacles
+	for i := 0; i < 10; i++ {
+		c, ok := pile.DrawFrom(allowed)
+		if !ok {
+			t.Fatalf("draw %d: pile.DrawFrom ran dry with %d cards left", i, pile.Remaining())
+		}
+		if !slices.Contains(allowed, c.ImageNumber()) {
+			t.Errorf("draw %d: %s (number %d) is not a Pentacle pip", i, c.Name, c.ImageNumber())
+		}
+	}
+	// The suit is exhausted: an eleventh draw finds nothing left to match.
+	if _, ok := pile.DrawFrom(allowed); ok {
+		t.Error("DrawFrom should have run out of Pentacle pips")
+	}
+	// Cards outside the restricted suit are still there for an ordinary draw.
+	if pile.Remaining() != deckSize-10 {
+		t.Errorf("Remaining = %d, want %d", pile.Remaining(), deckSize-10)
+	}
+}
+
 func TestSpreadsAreWellFormed(t *testing.T) {
 	deck := testDeck(t)
 	for key, s := range spreads {
@@ -158,6 +182,157 @@ func TestSpreadsAreWellFormed(t *testing.T) {
 		if strings.Count(text, divider) != len(s.Positions)+2 {
 			t.Errorf("%s reading has %d dividers, want %d", key, strings.Count(text, divider), len(s.Positions)+2)
 		}
+	}
+}
+
+func TestWorldbuildingSpreadDrawsFromItsSuits(t *testing.T) {
+	deck := testDeck(t)
+	for trial := 0; trial < 20; trial++ {
+		rng := rand.New(rand.NewSource(int64(100 + trial)))
+		r := newReading(deck, newPile(deck, rng, true), worldbuildingSpread, "", nil)
+		if len(r.Positions) != len(worldbuildingSpread.Positions) {
+			t.Fatalf("trial %d: dealt %d cards, want %d", trial, len(r.Positions), len(worldbuildingSpread.Positions))
+		}
+		for i, p := range r.Positions {
+			allowed := worldbuildingSpread.Positions[i].Draw
+			if !slices.Contains(allowed, p.Card.ImageNumber()) {
+				t.Errorf("trial %d position %d: %s (number %d) not among the allowed cards", trial, i+1, p.Card.Name, p.Card.ImageNumber())
+			}
+		}
+	}
+}
+
+func TestAskCountAcceptsBlankAndRejectsOutOfRange(t *testing.T) {
+	u := &ui{t: &term{in: bufio.NewReader(strings.NewReader("\n"))}}
+	if n, ok := askCount(u, "trumps"); !ok || n != minPulls {
+		t.Errorf("askCount(blank) = %d/%v, want the default %d", n, ok, minPulls)
+	}
+	u = &ui{t: &term{in: bufio.NewReader(strings.NewReader("5\n2\n"))}}
+	if n, ok := askCount(u, "trumps"); !ok || n != 2 {
+		t.Errorf("askCount(5, then 2) = %d/%v, want 2 after rejecting the out-of-range answer", n, ok)
+	}
+}
+
+func TestChooseModeAsksWorldbuildingCounts(t *testing.T) {
+	deck := testDeck(t)
+	u := &ui{
+		t:    &term{in: bufio.NewReader(strings.NewReader(menuKey("worldbuilding") + "\n\n2\n3\nn\n"))},
+		deck: deck,
+		pile: newPile(deck, rand.New(rand.NewSource(1)), true),
+	}
+	p, ok := chooseMode(u)
+	if !ok || p.mode != "worldbuilding" {
+		t.Fatalf("chooseMode = %v/%v, want worldbuilding", p.mode, ok)
+	}
+	if p.trumps != 2 || p.courts != 3 {
+		t.Errorf("trumps=%d courts=%d, want 2/3", p.trumps, p.courts)
+	}
+	if s := worldbuildingSpreadFor(p.trumps, p.courts); len(s.Positions) != 2+3+4 {
+		t.Errorf("spread has %d positions, want %d", len(s.Positions), 2+3+4)
+	}
+}
+
+func TestPickModeValidatesWorldbuildingCounts(t *testing.T) {
+	u := &ui{}
+	if _, err := pickMode(u, "worldbuilding", runFlags{trumps: 5}); err == nil {
+		t.Error("pickMode should reject -trumps 5")
+	}
+	if _, err := pickMode(u, "worldbuilding", runFlags{courts: 5}); err == nil {
+		t.Error("pickMode should reject -courts 5")
+	}
+	p, err := pickMode(u, "worldbuilding", runFlags{trumps: 2, courts: 3})
+	if err != nil || p.trumps != 2 || p.courts != 3 {
+		t.Errorf("pickMode = %+v (%v), want trumps=2 courts=3", p, err)
+	}
+	// Unset (0) falls back to the default rather than erroring.
+	if p, err := pickMode(u, "worldbuilding", runFlags{}); err != nil || p.trumps != minPulls || p.courts != minPulls {
+		t.Errorf("pickMode with no counts given = %+v (%v), want the default of %d each", p, err, minPulls)
+	}
+}
+
+func TestTableauSummaryListsEveryPosition(t *testing.T) {
+	deck := testDeck(t)
+	rng := rand.New(rand.NewSource(3))
+	r := newReading(deck, newPile(deck, rng, true), worldbuildingSpread, "", nil)
+	out := tableau(r, options{art: artNone, cols: 100, rows: 40})
+	if !strings.Contains(out, "Summary:") {
+		t.Fatal("worldbuilding tableau has no summary block")
+	}
+	// Long lines wrap, so compare with runs of whitespace collapsed rather
+	// than searching for an exact substring.
+	flat := strings.Join(strings.Fields(out), " ")
+	for i, p := range r.Positions {
+		if p.NoteShort == "" {
+			t.Fatalf("position %d (%s) has no worldbuilding note to check against", i+1, p.Card.Name)
+		}
+		want := strings.Join(strings.Fields(fmt.Sprintf("%d. %s: %s - %s", i+1, positionLabel(p), p.title(), p.NoteShort)), " ")
+		if !strings.Contains(flat, want) {
+			t.Errorf("summary is missing %q\ngot:\n%s", want, out)
+		}
+		// The one-liner is the supplement's own hook, not the general guide's
+		// upright/reversed fortune.
+		if generic := p.Notes.Summary(p.Card.Reversed); generic != "" && strings.Contains(flat, strings.Join(strings.Fields(generic), " ")) {
+			t.Errorf("summary leaked the general guide's interpretation for %s", p.Card.Name)
+		}
+	}
+	// The Celtic cross is a personal reading, not a worldbuilding aid: no
+	// summary block clutters its tableau.
+	rng2 := rand.New(rand.NewSource(3))
+	cr := newReading(deck, newPile(deck, rng2, true), celticSpread, "", nil)
+	if celticOut := tableau(cr, options{art: artNone, cols: 100, rows: 40}); strings.Contains(celticOut, "Summary:") {
+		t.Error("celtic tableau should not carry a summary block")
+	}
+}
+
+func TestWorldbuildingNotesCoverEveryDrawableCard(t *testing.T) {
+	deck := testDeck(t)
+	check := func(label string, nums []int, needsReversed bool) {
+		for _, n := range nums {
+			c := deck.card(n)
+			short, long := worldbuildingNote(c.Name, false)
+			if short == "" || long == "" {
+				t.Errorf("%s: %s (card %d) has no worldbuilding note", label, c.Name, n)
+			}
+			if needsReversed {
+				short, long := worldbuildingNote(c.Name, true)
+				if short == "" || long == "" {
+					t.Errorf("%s: %s (card %d) has no reversed worldbuilding note", label, c.Name, n)
+				}
+			}
+		}
+	}
+	check("major arcana", majorArcana, false)
+	check("court cards", courtCards, true)
+	check("pentacles", pentaclesPips, false)
+	check("swords", swordsPips, false)
+	check("cups", cupsPips, false)
+	check("wands", wandsPips, false)
+
+	// The Fool and The World are excluded on purpose: the supplement maps the
+	// trumps to a d20 and leaves them out.
+	for _, n := range []int{1, 22} {
+		if slices.Contains(majorArcana, n) {
+			t.Errorf("majorArcana should not include card %d (%s)", n, deck.card(n).Name)
+		}
+	}
+}
+
+func TestCardPageShowsTheWorldbuildingNoteNotTheGuide(t *testing.T) {
+	deck := testDeck(t)
+	rng := rand.New(rand.NewSource(6))
+	r := newReading(deck, newPile(deck, rng, false), worldbuildingSpread, "", nil)
+	for _, p := range r.Positions {
+		text := page(p, options{art: artNone, cols: 80})
+		flat := strings.Join(strings.Fields(text), " ")
+		want := strings.Join(strings.Fields("Worldbuilding: "+p.NoteLong), " ")
+		if !strings.Contains(flat, want) {
+			t.Errorf("%s: page is missing its worldbuilding note\ngot:\n%s", p.Card.Name, text)
+		}
+	}
+	// Celtic cross positions carry no worldbuilding note at all.
+	upright := place(deck, deck.card(2), &celticSpread.Positions[0]) // The Magician
+	if text := page(upright, options{art: artNone, cols: 80}); strings.Contains(text, "Worldbuilding:") {
+		t.Error("a celtic cross page should not carry a worldbuilding note")
 	}
 }
 
@@ -810,16 +985,36 @@ func TestEverySpreadHasALayout(t *testing.T) {
 		if !hasLayout(s) {
 			t.Errorf("spread %q has no tableau layout", key)
 		}
-		if len(layouts[key]) != len(s.Positions) {
-			t.Errorf("spread %q has %d positions but %d slots", key, len(s.Positions), len(layouts[key]))
+		places := layoutFor(s)
+		if len(places) != len(s.Positions) {
+			t.Errorf("spread %q has %d positions but %d slots", key, len(s.Positions), len(places))
 		}
 		// No two positions may share a slot.
 		seen := map[slot]int{}
-		for i, sl := range layouts[key] {
+		for i, sl := range places {
 			if prev, dup := seen[sl]; dup {
 				t.Errorf("spread %q: positions %d and %d share slot %v", key, prev+1, i+1, sl)
 			}
 			seen[sl] = i
+		}
+	}
+}
+
+func TestWorldbuildingLayoutScalesWithCounts(t *testing.T) {
+	for trumps := minPulls; trumps <= maxPulls; trumps++ {
+		for courts := minPulls; courts <= maxPulls; courts++ {
+			s := worldbuildingSpreadFor(trumps, courts)
+			places := layoutFor(s)
+			if len(places) != len(s.Positions) {
+				t.Errorf("trumps=%d courts=%d: %d slots, want %d", trumps, courts, len(places), len(s.Positions))
+			}
+			seen := map[slot]bool{}
+			for i, sl := range places {
+				if seen[sl] {
+					t.Errorf("trumps=%d courts=%d: position %d reuses a slot", trumps, courts, i+1)
+				}
+				seen[sl] = true
+			}
 		}
 	}
 }
@@ -899,7 +1094,7 @@ func TestThreeCardTableauIsOneRow(t *testing.T) {
 }
 
 func TestSpreadTitlesAndKeys(t *testing.T) {
-	want := []string{"celtic", "three"}
+	want := []string{"celtic", "three", "worldbuilding"}
 	var got []string
 	for _, s := range spreadOrder {
 		got = append(got, s.Key)
@@ -1004,9 +1199,16 @@ func TestCardKey(t *testing.T) {
 func TestEveryShuffledModeAsksAboutReversals(t *testing.T) {
 	deck := testDeck(t)
 	// Celtic cross, three card and free form all deal off a shuffled pile.
-	for _, m := range []mode{modeCeltic, "three", modeFreeform} {
+	for _, m := range []mode{modeCeltic, "three", "worldbuilding", modeFreeform} {
+		// Worldbuilding asks two more questions first: how many trumps, and
+		// how many court cards (blank answers take the default of each).
+		input := menuKey(m) + "\n\n"
+		if m == "worldbuilding" {
+			input += "\n\n"
+		}
+		input += "n\n"
 		u := &ui{
-			t:    &term{in: bufio.NewReader(strings.NewReader(menuKey(m) + "\n\nn\n"))},
+			t:    &term{in: bufio.NewReader(strings.NewReader(input))},
 			deck: deck,
 			pile: newPile(deck, rand.New(rand.NewSource(1)), true),
 		}
@@ -1062,6 +1264,7 @@ func TestFlagsReachEveryModeWithoutTheMenu(t *testing.T) {
 	}{
 		{"celtic", runFlags{}, modeCeltic, true},
 		{"three", runFlags{}, "three", true},
+		{"worldbuilding", runFlags{}, "worldbuilding", true},
 		{"freeform", runFlags{}, modeFreeform, true},
 		{"explore", runFlags{}, modeExplore, true},
 		{"carousel", runFlags{}, modeCarousel, true},

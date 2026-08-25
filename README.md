@@ -41,9 +41,9 @@ asking the same question at a different moment still gives a different reading.
 With no `-mode` flag it asks how you want to read. Move through the menu with
 the arrows or `j`/`k` and press Enter, or type an entry's number to go straight
 there; `q` quits. Any reading that shuffles a pile — the Celtic cross, the three
-card, free form, and a carousel drawn at random — then asks whether cards may
-come up reversed, which is the same choice `-no-reversals` makes from the
-command line.
+card, the worldbuilding spread, free form, and a carousel drawn at random —
+then asks whether cards may come up reversed, which is the same choice
+`-no-reversals` makes from the command line.
 
 ### Modes
 
@@ -51,6 +51,7 @@ command line.
 | --- | --- |
 | `celtic` | the ten card Celtic cross, the layout the bash version drew |
 | `three` | mirror, oracle, talisman |
+| `worldbuilding` | six positions for sketching an adventure and its world, each drawn from a specific suit |
 | `freeform` | keep drawing from the pile for as long as you like; it reshuffles when the deck runs out |
 | `explore` | browse the deck through the guide's own outline — no shuffle, no question |
 | `carousel` | cards turn over on their own on a timer, in order or drawn at random |
@@ -61,6 +62,33 @@ export with `x`, or press `q` to return to the main menu.
 
 The three card reading is Mirror, Oracle, Talisman: what the matter reflects
 back at you, what it is telling you, and what to carry out of it.
+
+The worldbuilding spread is a solo GM's tool, adapted from the Next-Level Solo
+GM supplement of the same name: an adventure starter off the Major Arcana, an
+NPC off the court cards, then a character archetype, a conflict, a motivation,
+and a goal, each off its own suit's pip cards (Pentacles, Swords, Cups, and
+Wands in turn). Unlike the other spreads, each of its positions only draws from
+that slice of the deck rather than the pile at large.
+
+Picking it from the menu asks two more questions before reversals: how many
+Adventure Starters to pull off the Major Arcana, and how many NPCs to pull off
+the court cards, 1-3 each (blank takes one of each). `-trumps N` and `-courts
+N` set the same thing from the command line. Its tableau (`a`, or `-layout`)
+widens to fit however many of each were pulled, and carries a plain-text
+summary of every position underneath the grid — the one tableau that does,
+since it is meant to be read as a worldbuilding aid rather than walked
+through card by card.
+
+Every card in this spread carries the supplement's own interpretation, not
+just the general card guide's fortune: a quest hook for a trump ("Quest:
+Track down a renegade wizard..."), an archetype for a Pentacle, a conflict for
+a Sword, a motivation for a Cup, a goal for a Wand, or an NPC sketch for a
+court card. The tableau summary shows the short, one-line version of it; the
+card's own page shows the fuller passage, labeled `Worldbuilding:`, alongside
+the general guide's `Upright:`/`Reversed:` text underneath it. (The Major
+Arcana pool here is the twenty trumps the supplement covers, The Magician
+through Judgement — it maps them to a d20 roll, so The Fool and The World
+never come up as an Adventure Starter.)
 
 `-layout` opens a reading on the tableau and skips the walkthrough, going
 straight to the review when you leave it. `a` at any point lays the whole spread
@@ -171,8 +199,10 @@ come back.
 
 | flag | meaning |
 | --- | --- |
-| `-mode M` | `celtic`, `three`, `freeform`, `explore`, or `carousel` (default: ask) |
-| `-query "Q"` | the question you're asking, for the celtic and three modes (wrap it in double quotes) |
+| `-mode M` | `celtic`, `three`, `worldbuilding`, `freeform`, `explore`, or `carousel` (default: ask) |
+| `-query "Q"` | the question you're asking, for the celtic, three, and worldbuilding modes (wrap it in double quotes) |
+| `-trumps N` | worldbuilding mode: how many Major Arcana adventure starters to pull, 1-3 (default 1) |
+| `-courts N` | worldbuilding mode: how many court cards to pull as NPCs, 1-3 (default 1) |
 | `-reversals` | let cards come up reversed (on by default) |
 | `-no-reversals` | draw every card upright; the same as `-reversals=false` |
 | `-hide-text` | start with the picture only: no drawing, no words; the same as pressing `t` |
@@ -216,6 +246,7 @@ Examples:
     ./gtarot                                      # pick a mode, then ask your question
     ./gtarot -mode three -query "should I take the job"
     ./gtarot -mode celtic -layout                 # straight to the whole tableau
+    ./gtarot -mode worldbuilding -trumps 2 -courts 3 -layout  # two starters, three NPCs
     ./gtarot -mode carousel -random -dwell 30     # a random card every 30 seconds
     ./gtarot -mode explore                        # browse the deck by section
     ./gtarot -mode carousel -dwell 90             # a card every 90 seconds, in order
