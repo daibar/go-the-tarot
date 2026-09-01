@@ -123,6 +123,7 @@ func (t *term) watchResize() {
 
 func (t *term) close() {
 	if t.restore != nil {
+		t.clear() // otherwise the last screen drawn sits in the scrollback after we quit
 		t.restore()
 		t.restore = nil
 		t.raw = false
