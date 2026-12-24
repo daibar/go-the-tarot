@@ -67,6 +67,7 @@ func fromSave(deck *Deck, s save.Reading) *Reading {
 // the way of the reading.
 func (u *ui) keep(r *Reading, turned int) {
 	r.Turned = max(r.Turned, min(turned, len(r.Positions)))
+	u.now = r
 	if u.saves == nil || len(r.Positions) == 0 {
 		return
 	}
@@ -117,6 +118,16 @@ func describe(deck *Deck, s save.Reading) menuItem {
 		}
 	}
 	return menuItem{when, strings.Join(strings.Fields(fmt.Sprintf("%s (%d of %d) %s", title, s.Turned, len(s.Cards), about)), " ")}
+}
+
+// past is the reading to go back to: the one just left, or one off the list.
+func (u *ui) past(p plan) (*Reading, bool) {
+	r, ok := p.again, true
+	if r == nil {
+		r, ok = choosePast(u)
+	}
+	u.now = r
+	return r, ok
 }
 
 // choosePast lists the saved readings and opens the one picked.

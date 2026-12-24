@@ -223,7 +223,7 @@ func exploreLoop(u *ui, o *outline, embedded bool) bool {
 			if embedded {
 				hint += " · backspace return to the reading"
 			}
-			hint += " · q quit"
+			hint += " · m menu · q quit"
 			switch {
 			case notice != "":
 				hint = " " + notice + " ·" + hint
@@ -234,6 +234,7 @@ func exploreLoop(u *ui, o *outline, embedded bool) bool {
 		}
 
 		key, ok, resized := u.t.keyOrResize()
+		key = u.t.asMenu(key)
 		if resized {
 			continue
 		}
@@ -396,9 +397,9 @@ func searchOutline(u *ui, o *outline) (query string, found, canceled, ok bool) {
 // everywhere else in the program.
 func exploreCard(u *ui, o *outline, reversed, embedded bool) (toReading, ok bool) {
 	opts := u.opts
-	hint := "right next · left prev · o outline · t text · z fullscreen · m mindful · r reverse · q quit"
+	hint := "right next · m menu · left prev · o outline · t text · z fullscreen · M mindful · r reverse · q quit"
 	if embedded {
-		hint = "right next · left prev · o outline · backspace return to the reading · t text · z fullscreen · m mindful · r reverse · q quit"
+		hint = "right next · m menu · left prev · o outline · backspace return to the reading · t text · z fullscreen · M mindful · r reverse · q quit"
 	}
 	for {
 		row := o.rows[o.cursor]
@@ -431,7 +432,7 @@ func exploreCard(u *ui, o *outline, reversed, embedded bool) (toReading, ok bool
 			o.moveCard(-1)
 		case "r":
 			reversed = !reversed
-		case "m":
+		case "M":
 			if !u.showMindful(p) {
 				return false, false
 			}

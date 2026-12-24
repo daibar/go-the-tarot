@@ -57,6 +57,8 @@ type term struct {
 	// screen wants redrawing at the new size rather than sitting cut off
 	// until the next keypress.
 	resized chan struct{}
+
+	toStart bool // m was pressed: the reader wants the start menu
 }
 
 func newTerm() *term {
@@ -250,6 +252,16 @@ func (t *term) keyOrResize() (key string, ok bool, resized bool) {
 		t.size()
 		return "", true, true
 	}
+}
+
+// asMenu makes m mean "back to the start menu" wherever a key steers rather
+// than types: every loop already leaves on q, and run looks at toStart next.
+func (t *term) asMenu(key string) string {
+	if t.raw && key == "m" {
+		t.toStart = true
+		return keyQuit
+	}
+	return key
 }
 
 // keyWithin waits for a keypress, giving up after d. It reports the key, then

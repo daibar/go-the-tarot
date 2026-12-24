@@ -17,9 +17,11 @@ directed and reviewed by a human. See [How this was written](#how-this-was-writt
 
 ## Rich and simple
 
-There are two versions, over the same deck, guide and spreads:
+There are two versions, over the same deck, guide and spreads. `./gtarot` asks which to open; Simple is highlighted,
+so Enter picks it, and `s`, `r` and `q` pick too. `m` goes back to that menu from anywhere, and the reading you were in
+carries on in whichever version you choose. Go the Dice and Sols Interactive start the same way.
 
-- **Simple**: `./gtarot`, the plain pages described below. It runs in any terminal.
+- **Simple**: `./gtarot -simple` skips the menu. The plain pages described below. It runs in any terminal.
 - **Rich**: `./gtarot -rich`, a card table at night. The moon, the pines, the candles and the cards themselves are
   drawn in fine coloured characters; cards slide out, turn over, and are held up to be read. It needs 24-bit colour
   and looks best in a big window with small type.
@@ -48,11 +50,12 @@ neither. Both are tested against `internal/save/testdata/save.json`.
 | `Enter`, `space` | turn the next card, or draw one in free form |
 | `←` / `→`, `1`-`9` and `0` | look at a turned card again |
 | `a`, `Esc` | put the card down and see the whole table |
-| `m`, `w` | the mindful reading, Waite (1911) |
+| `M`, `w` | the mindful reading, Waite (1911) |
 | `↓` / `↑`, `d` / `u` | scroll the words; `t` hides them |
 | `j`, `x` | write in the journal, export |
 | `r`, `/` | in explore: reverse the card, find one by name |
-| `q` | back to the menu |
+| `m` | the start menu, to change version |
+| `q` | back to the menu of readings |
 
 ## Build
 
@@ -214,9 +217,10 @@ While a card is up:
 | `a` | lay the whole spread out, every card in its place |
 | `t` | hide the words and the drawing, leaving the picture alone — it stays that way until you press it again |
 | `z` | blow the picture up to fill the window, no wider than the terminal — it stays that way until you press it again |
-| `m` | the mindful reading — the full contemplative essay for that card |
+| `M` | the mindful reading — the full contemplative essay for that card |
 | `w` | toggle Waite's 1911 divinatory meaning |
 | `e` | take a look at this card in explore mode, then come straight back to the reading, right where it left off |
+| `m` | the start menu, to change version |
 | `q` | back out to the main menu; from the menu itself, `q` quits |
 
 In explore mode the arrows steer the outline: `↑`/`↓` move, `→` opens a card or
@@ -245,7 +249,7 @@ It keeps the wheel in your hands: `space` pauses and resumes, `+` and `-` change
 the pace by fifteen seconds, `→` and `←` step forward and back through what you
 have seen, and the vi keys scroll a card that runs long. `t` strips the card back
 to the picture alone, and `z` blows it up to fill the window, as they do
-everywhere else. Opening the mindful reading with `m` stops the clock until you
+everywhere else. Opening the mindful reading with `M` stops the clock until you
 come back.
 
 ### Flags
@@ -253,7 +257,7 @@ come back.
 | flag | meaning |
 | --- | --- |
 | `-mode M` | `celtic`, `three`, `worldbuilding`, `freeform`, `explore`, `carousel`, or `past` (default: ask) |
-| `-rich` | the night table instead of the plain pages |
+| `-simple`, `-rich` | open that version without the start menu; `-mode` alone opens the simple one |
 | `-save PATH` | keep readings in this file instead of the usual one |
 | `-no-save` | don't keep readings |
 | `-query "Q"` | the question you're asking, for the celtic, three, and worldbuilding modes (wrap it in double quotes) |
@@ -332,7 +336,7 @@ that "just closed" is told apart from an actual panic.
 
 * the **imagery**, shown above the card's name,
 * the **upright / reversed summary**, matched to how the card landed,
-* the **mindful reading**, the long essay behind the `m` key,
+* the **mindful reading**, the long essay behind the `M` key,
 * the **Waite (1911)** meanings behind the `w` key,
 * the **line drawing**, shown beside the photo (flipped for a reversed card).
 

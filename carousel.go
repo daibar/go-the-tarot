@@ -86,6 +86,7 @@ func runCarousel(u *ui, ordered bool) {
 			wait = 0 // wait on the keyboard alone
 		}
 		key, ok, timedOut, resized := u.t.keyWithin(wait)
+		key = u.t.asMenu(key)
 		if !ok {
 			return
 		}
@@ -113,7 +114,7 @@ func runCarousel(u *ui, ordered bool) {
 				at--
 				top, deadline = 0, time.Now().Add(dwell)
 			}
-		case "m":
+		case "M":
 			if !u.showMindful(p) {
 				return
 			}
@@ -163,7 +164,7 @@ func carouselStatus(n, total int, dwell time.Duration, paused, reversed, bare bo
 	if bare {
 		extra += " · picture only"
 	}
-	return fmt.Sprintf(" %d/%d · %s%s · %s · space pause · +/- pace · t text · z fullscreen · m mindful · q quit",
+	return fmt.Sprintf(" %d/%d · %s%s · %s · space pause · +/- pace · t text · z fullscreen · M mindful · m menu · q quit",
 		n, total, pace, extra, where(top, maxTop))
 }
 

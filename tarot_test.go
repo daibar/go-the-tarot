@@ -372,7 +372,7 @@ func TestPageIncludesGuideSummary(t *testing.T) {
 	if !strings.Contains(down, "Reversed:") {
 		t.Error("reversed page is missing the reversed summary")
 	}
-	// The essay stays behind the m key.
+	// The essay stays behind the M key.
 	if strings.Contains(up, "Ise Jingu") {
 		t.Error("the mindful essay should not be printed with the card")
 	}

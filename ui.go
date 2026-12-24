@@ -62,6 +62,7 @@ type plan struct {
 	query     *string
 	trumps    int
 	courts    int
+	again     *Reading // with modePast: carry on with this one, without asking
 }
 
 // ui carries everything the interactive loops need.
@@ -73,6 +74,7 @@ type ui struct {
 	query string
 	saves *save.Store // nil keeps nothing
 	rich  bool        // the night table (rich.go) rather than the plain pages
+	now   *Reading    // the reading under way, to carry on in the other version
 }
 
 // chooseMode shows the mode picker. It returns false if the user quits.
@@ -237,7 +239,7 @@ func (u *ui) showCard(p Position, r *Reading, hints string) bool {
 		switch key {
 		case keyEnter, keyRight, "n", keyBksp, keyEsc:
 			return true
-		case "m":
+		case "M":
 			if !u.showMindful(p) {
 				return false
 			}
@@ -279,7 +281,7 @@ func (u *ui) showTableau(r *Reading) bool {
 		if !isCard {
 			return true
 		}
-		if !u.showCard(r.Positions[i], nil, "enter back to the layout · z fullscreen · m mindful · w Waite · e explore · q quit") {
+		if !u.showCard(r.Positions[i], nil, "enter back to the layout · m menu · z fullscreen · M mindful · w Waite · e explore · q quit") {
 			return false
 		}
 	}
@@ -324,11 +326,12 @@ func runSpread(u *ui, s *Spread) *Reading {
 	u.pile.gather()
 	r := newReading(u.deck, u.pile, s, u.query, progress)
 	u.keep(r, 0)
-	return walk(u, r)
+	return walk(u, r, false)
 }
 
 // walk goes through a reading from wherever it was left, then on to the review.
-func walk(u *ui, r *Reading) *Reading {
+// again means it was left a moment ago, for the start menu.
+func walk(u *ui, r *Reading, again bool) *Reading {
 	if u.opts.layout {
 		u.keep(r, len(r.Positions))
 		// Straight to the tableau, then the review: no card by card walk.
@@ -342,12 +345,16 @@ func walk(u *ui, r *Reading) *Reading {
 		u.t.print("Beginning reading\n")
 	}
 	u.t.print("\n" + header(r))
-	hints := "enter next · a layout · z fullscreen · t text · m mindful · w Waite · e explore · q quit"
+	hints := "enter next · m menu · a layout · z fullscreen · t text · M mindful · w Waite · e explore · q quit"
 	if !hasLayout(r.Spread) {
-		hints = "enter next · z fullscreen · t text · m mindful · w Waite · e explore · q quit"
+		hints = "enter next · m menu · z fullscreen · t text · M mindful · w Waite · e explore · q quit"
+	}
+	from := r.Turned
+	if again {
+		from = max(from-1, 0) // the card that was up when the reader left
 	}
 	for i, p := range r.Positions {
-		if i < r.Turned {
+		if i < from {
 			continue
 		}
 		u.keep(r, i+1)
@@ -384,6 +391,7 @@ func review(u *ui, r *Reading) {
 		}
 		u.t.print(fmt.Sprintf("   j) %s a journal entry\n", journalVerb))
 		u.t.print("   x) Export reading and quit\n")
+		u.t.print("   m) Back to the start menu\n")
 		u.t.print("   q) Just quit\n")
 
 		choice, ok := u.t.askLine("\n Choice: ")
@@ -392,6 +400,9 @@ func review(u *ui, r *Reading) {
 		}
 		switch choice {
 		case keyQuit, "":
+			return
+		case "m":
+			u.t.toStart = true
 			return
 		case "a":
 			if !u.showTableau(r) {
@@ -419,7 +430,7 @@ func review(u *ui, r *Reading) {
 				u.t.print(" Pick a card number, x, or q.\n")
 				continue
 			}
-			if !u.showCard(r.Positions[n-1], r, "enter back to the review · a layout · z fullscreen · m mindful · e explore · q quit") {
+			if !u.showCard(r.Positions[n-1], r, "enter back to the review · m menu · a layout · z fullscreen · M mindful · e explore · q quit") {
 				return
 			}
 		}
@@ -439,8 +450,9 @@ func drawOn(u *ui, r *Reading) *Reading {
 	u.t.print(" Free form reading. Draw as many cards as you like.\n")
 
 	for {
-		u.t.print(fmt.Sprintf("\n [enter] draw (%d left in the pile) · l list · x export · q quit: ", u.pile.Remaining()))
+		u.t.print(fmt.Sprintf("\n [enter] draw (%d left in the pile) · l list · x export · m menu · q quit: ", u.pile.Remaining()))
 		key, ok, resized := u.t.keyOrResize()
+		key = u.t.asMenu(key)
 		if resized {
 			continue
 		}
@@ -461,7 +473,7 @@ func drawOn(u *ui, r *Reading) *Reading {
 			p.Draw = len(r.Positions) + 1
 			r.Positions = append(r.Positions, p)
 			u.keep(r, len(r.Positions))
-			if !u.showCard(p, nil, "enter back to the pile · z fullscreen · t text · m mindful · e explore · q quit") {
+			if !u.showCard(p, nil, "enter back to the pile · m menu · z fullscreen · t text · M mindful · e explore · q quit") {
 				return r
 			}
 		case "l":
@@ -478,12 +490,12 @@ func drawOn(u *ui, r *Reading) *Reading {
 			return r
 		default:
 			if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= len(r.Positions) {
-				if !u.showCard(r.Positions[n-1], nil, "enter back to the pile · z fullscreen · t text · m mindful · e explore · q quit") {
+				if !u.showCard(r.Positions[n-1], nil, "enter back to the pile · m menu · z fullscreen · t text · M mindful · e explore · q quit") {
 					return r
 				}
 				continue
 			}
-			u.t.print(" enter to draw, l to list, x to export, q to quit.\n")
+			u.t.print(" enter to draw, l to list, x to export, m for the menu, q to quit.\n")
 		}
 	}
 }

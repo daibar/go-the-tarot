@@ -46,7 +46,7 @@ func runRich(u *ui, p plan) {
 	fresh := true
 	switch p.mode {
 	case modePast:
-		r, ok := choosePast(u)
+		r, ok := u.past(p)
 		if !ok {
 			return
 		}
@@ -251,6 +251,7 @@ func (v *richTable) run() {
 			wait = 30 * time.Millisecond
 		}
 		key, ok, timedOut, resized := v.u.t.keyWithin(wait)
+		key = v.u.t.asMenu(key)
 		if !ok || key == keyQuit {
 			return
 		}
@@ -278,8 +279,8 @@ func (v *richTable) key(key string, lines int) bool {
 	held := v.held() != nil
 	onTable := min(v.r.Turned, len(v.r.Positions)) - v.first()
 	switch key {
-	case "m", "w":
-		to := map[string]int{"m": wordsMindful, "w": wordsWaite}[key]
+	case "M", "w":
+		to := map[string]int{"M": wordsMindful, "w": wordsWaite}[key]
 		if held {
 			if v.words == to {
 				to = wordsCard
@@ -504,30 +505,30 @@ func (v *richTable) hint() string {
 		return v.said
 	}
 	held := v.held() != nil
-	words := "m mindful, w Waite, t text, "
+	words := "M mindful, w Waite, t text, "
 	switch {
 	case v.browse && v.dwell > 0:
 		state := fmt.Sprintf("a card every %ds", int(v.dwell.Seconds()))
 		if v.resting {
 			state = "resting"
 		}
-		return state + ": space rests, + - pace, arrows turn, " + words + "q leaves"
+		return state + ": space rests, + - pace, arrows turn, " + words + "m menu, q leaves"
 	case v.browse && v.ordered:
-		return "arrows leaf through, / finds, r reverses, " + words + "q leaves"
+		return "arrows leaf through, / finds, r reverses, " + words + "m menu, q leaves"
 	case v.browse:
-		return "arrows turn, " + words + "q leaves"
+		return "arrows turn, " + words + "m menu, q leaves"
 	case v.r.Spread == nil && held:
-		return "enter draws again, a the table, " + words + "j journal, q leaves"
+		return "enter draws again, a the table, " + words + "j journal, m menu, q leaves"
 	case v.r.Spread == nil:
-		return fmt.Sprintf("enter draws a card (%d in the pile), j journal, x exports, q leaves", v.u.pile.Remaining())
+		return fmt.Sprintf("enter draws a card (%d in the pile), j journal, x exports, m menu, q leaves", v.u.pile.Remaining())
 	case v.r.Turned < len(v.r.Positions) && held:
-		return "enter turns the next card, a the table, " + words + "q leaves"
+		return "enter turns the next card, a the table, " + words + "m menu, q leaves"
 	case v.r.Turned < len(v.r.Positions):
-		return fmt.Sprintf("enter turns the next card (%d of %d), arrows look again, q leaves", v.r.Turned+1, len(v.r.Positions))
+		return fmt.Sprintf("enter turns the next card (%d of %d), arrows look again, m menu, q leaves", v.r.Turned+1, len(v.r.Positions))
 	case held:
-		return "enter puts it down, arrows step, " + words + "j journal, x exports, q leaves"
+		return "enter puts it down, arrows step, " + words + "j journal, x exports, m menu, q leaves"
 	}
-	return "a number or the arrows look at a card, j journal, x exports, q leaves"
+	return "a number or the arrows look at a card, j journal, x exports, m menu, q leaves"
 }
 
 // paint sends the picture, leaving out the lines that have not changed.

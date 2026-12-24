@@ -84,7 +84,8 @@ func main() {
 		card        = flag.Bool("card", false, "draw one random card, print it small with no text, and exit")
 		query       = flag.String("query", "", `the question you're asking, for the celtic, three, and worldbuilding modes (wrap it in double quotes)`)
 		trumps      = flag.Int("trumps", 0, "worldbuilding mode: how many Major Arcana adventure starters to pull, 1-3 (0 = default to 1; the menu asks instead)")
-		rich        = flag.Bool("rich", false, "the rich version: a card table at night, drawn in fine coloured characters")
+		rich        = flag.Bool("rich", false, "the rich version, without the start menu: a card table at night, drawn in fine coloured characters")
+		simple      = flag.Bool("simple", false, "the simple version, without the start menu: plain pages (-mode alone means this too)")
 		savePath    = flag.String("save", "", "file to keep readings in, shared by the rich and simple versions (default: go-the-tarot/save.json in your config folder)")
 		noSave      = flag.Bool("no-save", false, "don't keep readings")
 		courts      = flag.Int("courts", 0, "worldbuilding mode: how many court cards to pull as NPCs, 1-3 (0 = default to 1; the menu asks instead)")
@@ -111,6 +112,7 @@ Every mode and option can be reached from the command line, without the menu:
   %[1]s -mode carousel -height 8          smaller cards, so more fits on screen
   %[1]s -mode carousel -hide-text         pictures only, no words, from the start
   %[1]s -mode explore -art sketch         browse the deck as line drawings
+  %[1]s -simple                           the plain pages, without the start menu
   %[1]s -rich                             the night table, in 24-bit colour
   %[1]s -mode past                        go back to a saved reading
   %[1]s -card                             one card, no words, straight to the console
@@ -139,7 +141,8 @@ Every mode and option can be reached from the command line, without the menu:
 		card:        *card,
 		trumps:      *trumps,
 		courts:      *courts,
-		rich:        *rich,
+		rich:        *rich && !*simple,
+		simple:      *simple,
 		savePath:    *savePath,
 		noSave:      *noSave,
 	}); err != nil {
@@ -160,6 +163,7 @@ type runFlags struct {
 	trumps      int // worldbuilding mode only; 0 means "use the default"
 	courts      int
 	rich        bool
+	simple      bool
 	savePath    string // "" means the usual place
 	noSave      bool
 }
@@ -257,28 +261,42 @@ func run(modeFlag string, opts options, f runFlags) error {
 	base := opts
 	u := &ui{t: t, deck: deck, pile: pile, opts: opts, query: f.query, saves: saves, rich: f.rich}
 
+	if t.raw && modeFlag == "" && !f.rich && !f.simple && !u.start() {
+		return nil
+	}
 	p, err := pickMode(u, modeFlag, f)
 	if err != nil {
 		return err
 	}
 	// Quitting out of a mode lands back here at the menu, rather than ending
-	// the program; only quitting the menu itself does that.
-	for p.mode != "" {
-		if p.reversals != nil {
-			pile.reversals = *p.reversals
-		}
-		if p.query != nil {
-			u.query = *p.query
-		}
-		runMode(u, p, base)
-
-		var ok bool
-		p, ok = chooseMode(u)
-		if !ok {
+	// the program; only quitting the menu itself does that. m goes further
+	// back, to the start menu, and then carries on with the reading under way.
+	for {
+		if p.mode != "" {
+			if p.reversals != nil {
+				pile.reversals = *p.reversals
+			}
+			if p.query != nil {
+				u.query = *p.query
+			}
+			u.now = nil
+			runMode(u, p, base)
+		} else if !t.toStart {
 			return nil // the reader quit at the menu
 		}
+		if t.toStart {
+			t.toStart = false
+			if !u.start() {
+				return nil
+			}
+			if u.now != nil {
+				p = plan{mode: modePast, again: u.now}
+				continue
+			}
+		}
+		u.now = nil
+		p, _ = chooseMode(u)
 	}
-	return nil
 }
 
 // openSaves finds the save the flags ask for; nil means keep nothing.
@@ -306,13 +324,13 @@ func runMode(u *ui, p plan, base options) {
 	}
 	switch p.mode {
 	case modePast:
-		r, ok := choosePast(u)
+		r, ok := u.past(p)
 		if !ok {
 			return
 		}
 		u.query = r.Query
 		if r.Spread != nil {
-			walk(u, r)
+			walk(u, r, p.again != nil)
 			return
 		}
 		u.pile.reversals = r.Reversals

@@ -86,6 +86,7 @@ func (t *term) viewScroll(body func() string, hints string, sideways bool) (stri
 		})
 
 		key, ok, resized := t.keyOrResize()
+		key = t.asMenu(key)
 		if resized {
 			lines, widest = splitBody(body())
 			left = 0
