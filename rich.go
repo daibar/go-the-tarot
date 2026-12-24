@@ -28,7 +28,8 @@ type richTable struct {
 
 	words, scroll int
 	said          string // a passing remark for the bottom line
-	last          []string
+	painter       painter
+	sent          int // how much the last frame took
 
 	// leafing through the deck instead of reading
 	browse  bool
@@ -109,8 +110,7 @@ func (v *richTable) resize() {
 		hand.H = all.H * 0.6
 	}
 	v.s.Resize(cols, rows, 2, all, hand)
-	v.last = nil
-	fmt.Print("\x1b[0m\x1b[2J")
+	v.painter = painter{}
 }
 
 // panel is where the words go: column, row, width, height.
@@ -250,6 +250,7 @@ func (v *richTable) run() {
 		if moving {
 			wait = 30 * time.Millisecond
 		}
+		wait = pause(v.sent, moving, wait)
 		key, ok, timedOut, resized := v.u.t.keyWithin(wait)
 		key = v.u.t.asMenu(key)
 		if !ok || key == keyQuit {
@@ -396,7 +397,7 @@ func (v *richTable) browseKey(key string) bool {
 // ask takes the bottom line for a question.
 func (v *richTable) ask(prompt string, text bool) (string, bool) {
 	defer func() {
-		v.last = nil // whatever was typed, paint everything again
+		v.painter = painter{} // whatever was typed, paint everything again
 		fmt.Print("\x1b[0m\x1b[?25l\x1b[2J")
 	}()
 	fmt.Printf("\x1b[%d;1H\x1b[0m\x1b[2K\x1b[?25h", v.u.t.rows)
@@ -531,34 +532,10 @@ func (v *richTable) hint() string {
 	return "a number or the arrows look at a card, j journal, x exports, m menu, q leaves"
 }
 
-// paint sends the picture, leaving out the lines that have not changed.
+// paint sends what has changed in the picture, and the hint under it.
 func (v *richTable) paint() {
-	s := v.s
-	if len(v.last) != s.Rows+1 {
-		v.last = make([]string, s.Rows+1)
-	}
-	var out, sb strings.Builder
-	for r := 0; r <= s.Rows; r++ {
-		sb.Reset()
-		if r == s.Rows {
-			text := []rune(" " + v.hint())
-			sb.WriteString("\x1b[38;2;169;230;187m" + string(text[:min(len(text), s.Cols-1)]) + "\x1b[K")
-		} else {
-			on, first := [3]byte{}, true
-			for c := 0; c < s.Cols; c++ {
-				g := s.Cells[(r*s.Cols+c)*4:]
-				// nearby shades count as the same, to send less
-				if k := [3]byte{g[1] &^ 7, g[2] &^ 7, g[3] &^ 7}; g[0] != ' ' && v.u.opts.color && (first || k != on) {
-					fmt.Fprintf(&sb, "\x1b[38;2;%d;%d;%dm", k[0], k[1], k[2])
-					on, first = k, false
-				}
-				sb.WriteByte(g[0])
-			}
-		}
-		if line := sb.String(); line != v.last[r] {
-			fmt.Fprintf(&out, "\x1b[%d;1H%s", r+1, line)
-			v.last[r] = line
-		}
-	}
-	os.Stdout.WriteString(out.String())
+	text := []rune(" " + v.hint())
+	out := v.painter.paint(v.s.Cells, v.s.Cols, v.s.Rows, v.u.opts.color, string(text[:min(len(text), max(v.s.Cols-1, 0))]))
+	v.sent = len(out)
+	os.Stdout.WriteString(out)
 }
