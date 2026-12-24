@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Go the Tarot</title>
+<meta name="description" content="A tarot table at night, drawn entirely in text characters.">
+<meta name="theme-color" content="#05060b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>
+// open the simple view if it was the last one used, or if this browser can't run the rich one
+(function () {
+  var v; try { v = localStorage.getItem('go-the-tarot:view'); } catch (e) { /* private mode */ }
+  if (v === 'simple' || !window.WebAssembly) location.replace('simple.html');
+})();
+</script>
+</head>
+<body>
+<canvas id="table" aria-hidden="true"></canvas>
+<div id="top">
+  <button id="log" aria-expanded="false" aria-controls="past">past readings</button>
+  <button id="simple">simple view</button>
+  <button id="snd" aria-pressed="true">sound: on</button>
+</div>
+
+<main id="menu" hidden>
+  <h1>Go the Tarot</h1>
+  <label for="query">Your question, if you have one</label>
+  <input id="query" type="text" maxlength="500" autocomplete="off" enterkeyhint="done">
+  <div class="pair">
+    <button id="reversals" aria-pressed="true">reversed cards: yes</button>
+  </div>
+  <button class="go" data-spread="three"><b>Three card</b><span>mirror, oracle, talisman</span></button>
+  <button class="go" data-spread="celtic"><b>Celtic cross</b><span>ten cards, the full spread</span></button>
+  <button class="go" data-spread="worldbuilding"><b>Worldbuilding</b><span>an adventure and its world</span></button>
+  <div class="pair" id="counts">
+    <button id="trumps">starters: 1</button><button id="courts">NPCs: 1</button>
+  </div>
+  <button class="go" data-spread="freeform"><b>Free form</b><span>draw as many as you like</span></button>
+  <button class="go" id="browse"><b>The deck</b><span>all 78 cards, one by one</span></button>
+</main>
+
+<section id="words" hidden aria-live="polite">
+  <div id="text" tabindex="0"></div>
+  <div id="kinds" role="group" aria-label="What to read">
+    <button data-kind="guide">guide</button><button data-kind="waite">Waite 1911</button><button data-kind="mindful">mindful</button>
+  </div>
+</section>
+
+<section id="note" class="sheet" hidden aria-label="Journal">
+  <label for="journal">Journal</label>
+  <textarea id="journal" rows="7"></textarea>
+  <button id="noted">done</button>
+</section>
+
+<section id="find" class="sheet" hidden aria-label="Find a card"></section>
+
+<section id="past" class="sheet" hidden aria-label="Past readings">
+  <ol id="readings"></ol>
+  <p>Readings are kept in this browser, for the rich and the simple view alike. The terminal version keeps them in the
+  same form, so you can carry them from one to the other.</p>
+  <div class="pair"><button id="copy">copy all</button><button id="paste">bring some in</button></div>
+  <div id="carry" hidden><textarea id="carried" rows="4" aria-label="Saved readings as text"></textarea><button id="take">add these readings</button></div>
+  <p id="told" role="status"></p>
+</section>
+
+<nav id="bar" hidden>
+  <button id="prev" aria-label="previous card">&larr;</button>
+  <button id="down">the table</button>
+  <button id="write">journal</button>
+  <button id="next" aria-label="next card">&rarr;</button>
+  <button id="leave">finish</button>
+  <button id="turn">turn a card</button>
+</nav>
+<p id="load">loading&hellip;</p>
+<script src="data.js"></script>
+<script src="reading.js"></script>
+<script src="go.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

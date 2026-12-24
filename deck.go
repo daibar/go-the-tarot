@@ -150,6 +150,14 @@ func (p *Pile) Shuffle() {
 	p.Shuffles++
 }
 
+// gather puts the whole deck back together if any of it was dealt, so that no
+// reading runs short because of the one before it.
+func (p *Pile) gather() {
+	if p.Remaining() < deckSize {
+		p.Shuffle()
+	}
+}
+
 // Remaining is how many cards are left before the pile must be reshuffled.
 func (p *Pile) Remaining() int { return len(p.order) - p.next }
 

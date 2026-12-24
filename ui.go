@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/daibar/go-the-tarot/internal/save"
 )
 
 // mode is how the deck is consulted.
@@ -69,6 +71,8 @@ type ui struct {
 	pile  *Pile
 	opts  options
 	query string
+	saves *save.Store // nil keeps nothing
+	rich  bool        // the night table (rich.go) rather than the plain pages
 }
 
 // chooseMode shows the mode picker. It returns false if the user quits.
@@ -77,9 +81,15 @@ func chooseMode(u *ui) (plan, bool) {
 	for _, m := range modeMenu {
 		items = append(items, menuItem{m.title, m.blurb})
 	}
+	if list, _ := u.saves.List(); len(list) > 0 {
+		items = append(items, menuItem{"Past readings", "go back to one, from here or the other version"})
+	}
 	i, ok := u.t.menu("How would you like to read?", items, menuKeys)
 	if !ok {
 		return plan{}, false
+	}
+	if i == len(modeMenu) {
+		return plan{mode: modePast}, true
 	}
 
 	m := modeMenu[i].mode
@@ -311,9 +321,16 @@ func runSpread(u *ui, s *Spread) *Reading {
 	if u.opts.quiet {
 		progress = nil
 	}
+	u.pile.gather()
 	r := newReading(u.deck, u.pile, s, u.query, progress)
+	u.keep(r, 0)
+	return walk(u, r)
+}
 
+// walk goes through a reading from wherever it was left, then on to the review.
+func walk(u *ui, r *Reading) *Reading {
 	if u.opts.layout {
+		u.keep(r, len(r.Positions))
 		// Straight to the tableau, then the review: no card by card walk.
 		if !u.showTableau(r) {
 			return r
@@ -326,10 +343,14 @@ func runSpread(u *ui, s *Spread) *Reading {
 	}
 	u.t.print("\n" + header(r))
 	hints := "enter next · a layout · z fullscreen · t text · m mindful · w Waite · e explore · q quit"
-	if !hasLayout(s) {
+	if !hasLayout(r.Spread) {
 		hints = "enter next · z fullscreen · t text · m mindful · w Waite · e explore · q quit"
 	}
-	for _, p := range r.Positions {
+	for i, p := range r.Positions {
+		if i < r.Turned {
+			continue
+		}
+		u.keep(r, i+1)
 		if !u.showCard(p, r, hints) {
 			return r
 		}
@@ -387,6 +408,7 @@ func review(u *ui, r *Reading) {
 			}
 			if entry != "" {
 				r.Journal = entry
+				u.keep(r, 0)
 			}
 		case "x":
 			u.export(r)
@@ -407,7 +429,12 @@ func review(u *ui, r *Reading) {
 // runFreeform keeps dealing from the pile for as long as the reader wants,
 // reshuffling when it runs out.
 func runFreeform(u *ui) *Reading {
-	r := &Reading{Query: u.query}
+	u.pile.gather()
+	return drawOn(u, &Reading{Query: u.query})
+}
+
+// drawOn carries on with a free form reading, new or saved.
+func drawOn(u *ui, r *Reading) *Reading {
 	u.t.print("\n" + header(r))
 	u.t.print(" Free form reading. Draw as many cards as you like.\n")
 
@@ -433,6 +460,7 @@ func runFreeform(u *ui) *Reading {
 			p := place(u.deck, card, nil)
 			p.Draw = len(r.Positions) + 1
 			r.Positions = append(r.Positions, p)
+			u.keep(r, len(r.Positions))
 			if !u.showCard(p, nil, "enter back to the pile · z fullscreen · t text · m mindful · e explore · q quit") {
 				return r
 			}

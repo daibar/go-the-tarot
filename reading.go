@@ -76,6 +76,9 @@ type Reading struct {
 	Spread    *Spread // nil in freeform and explore modes
 	Positions []Position
 	Journal   string // the reader's own note, added from the review menu
+	Turned    int    // how many cards the reader has seen, so a saved reading resumes there
+	At        string // when it was first saved, which is what names it in the save
+	Reversals bool   // whether its cards could come up reversed
 }
 
 // place puts a card in a position. def may be nil, for a card drawn outside of

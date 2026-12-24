@@ -1,0 +1,7 @@
+{"v":1,"readings":[
+{"at":"2026-12-24T18:30:00.000001Z","spread":"celtic","query":"What now? <&> \"café\"","reversals":true,"cards":[1,156,23,101,40,79,65,12,78,90],"turned":4,"journal":"two\nlines"},
+{"at":"2026-12-24T18:20:00.000Z","spread":"worldbuilding","trumps":2,"courts":1,"query":"","reversals":true,"cards":[2,99,33,37,51,23,142],"turned":7,"journal":""},
+{"at":"2026-12-24T18:10:00.000Z","spread":"tomorrow","query":"a spread nobody knows yet","cards":[1],"extra":{"kept":true}},
+{"at":"2026-12-24T18:00:00.000Z","spread":"three","query":"","reversals":false,"cards":[5,6,7],"turned":0,"journal":""},
+{"at":"2026-12-24T17:00:00.000Z","spread":"freeform","query":"","reversals":true,"cards":[80,3],"turned":2,"journal":""}
+]}

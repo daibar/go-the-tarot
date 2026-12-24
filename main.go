@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/daibar/go-the-tarot/internal/save"
 )
 
 type options struct {
@@ -63,7 +65,7 @@ func main() {
 		}
 	}()
 	var (
-		modeFlag    = flag.String("mode", "", "reading to do: celtic, three, worldbuilding, freeform, explore, or carousel (default: ask)")
+		modeFlag    = flag.String("mode", "", "reading to do: celtic, three, worldbuilding, freeform, explore, carousel, or past (default: ask)")
 		artFlag     = flag.String("art", string(artBoth), "card pictures: both, photo, sketch, or none")
 		reversals   = flag.Bool("reversals", true, "let cards come up reversed")
 		noReversals = flag.Bool("no-reversals", false, "draw every card upright (the same as -reversals=false)")
@@ -82,6 +84,9 @@ func main() {
 		card        = flag.Bool("card", false, "draw one random card, print it small with no text, and exit")
 		query       = flag.String("query", "", `the question you're asking, for the celtic, three, and worldbuilding modes (wrap it in double quotes)`)
 		trumps      = flag.Int("trumps", 0, "worldbuilding mode: how many Major Arcana adventure starters to pull, 1-3 (0 = default to 1; the menu asks instead)")
+		rich        = flag.Bool("rich", false, "the rich version: a card table at night, drawn in fine coloured characters")
+		savePath    = flag.String("save", "", "file to keep readings in, shared by the rich and simple versions (default: go-the-tarot/save.json in your config folder)")
+		noSave      = flag.Bool("no-save", false, "don't keep readings")
 		courts      = flag.Int("courts", 0, "worldbuilding mode: how many court cards to pull as NPCs, 1-3 (0 = default to 1; the menu asks instead)")
 	)
 	flag.Usage = func() {
@@ -106,6 +111,8 @@ Every mode and option can be reached from the command line, without the menu:
   %[1]s -mode carousel -height 8          smaller cards, so more fits on screen
   %[1]s -mode carousel -hide-text         pictures only, no words, from the start
   %[1]s -mode explore -art sketch         browse the deck as line drawings
+  %[1]s -rich                             the night table, in 24-bit colour
+  %[1]s -mode past                        go back to a saved reading
   %[1]s -card                             one card, no words, straight to the console
 `, filepath.Base(os.Args[0]))
 	}
@@ -132,6 +139,9 @@ Every mode and option can be reached from the command line, without the menu:
 		card:        *card,
 		trumps:      *trumps,
 		courts:      *courts,
+		rich:        *rich,
+		savePath:    *savePath,
+		noSave:      *noSave,
 	}); err != nil {
 		fmt.Fprintln(os.Stderr, "tarot:", err)
 		os.Exit(1)
@@ -149,6 +159,9 @@ type runFlags struct {
 	card        bool
 	trumps      int // worldbuilding mode only; 0 means "use the default"
 	courts      int
+	rich        bool
+	savePath    string // "" means the usual place
+	noSave      bool
 }
 
 func run(modeFlag string, opts options, f runFlags) error {
@@ -223,6 +236,13 @@ func run(modeFlag string, opts options, f runFlags) error {
 		return nil
 	}
 
+	saves, err := openSaves(f)
+	if err != nil {
+		return err
+	}
+	if f.rich && !isTTY() {
+		return fmt.Errorf("-rich needs a terminal")
+	}
 	t := newTerm()
 	defer t.close()
 	restoreOnSignal(t)
@@ -235,7 +255,7 @@ func run(modeFlag string, opts options, f runFlags) error {
 	}
 
 	base := opts
-	u := &ui{t: t, deck: deck, pile: pile, opts: opts, query: f.query}
+	u := &ui{t: t, deck: deck, pile: pile, opts: opts, query: f.query, saves: saves, rich: f.rich}
 
 	p, err := pickMode(u, modeFlag, f)
 	if err != nil {
@@ -261,11 +281,43 @@ func run(modeFlag string, opts options, f runFlags) error {
 	return nil
 }
 
+// openSaves finds the save the flags ask for; nil means keep nothing.
+func openSaves(f runFlags) (*save.Store, error) {
+	if f.noSave {
+		return nil, nil
+	}
+	path := f.savePath
+	if path == "" {
+		var err error
+		if path, err = save.Default(); err != nil {
+			return nil, fmt.Errorf("nowhere to keep readings (give a file with -save, or use -no-save): %w", err)
+		}
+	}
+	return &save.Store{Path: path}, nil
+}
+
 // runMode dispatches to the chosen mode's loop, starting from the base options
 // so a previous mode's toggles (bare, detail) don't leak into the next.
 func runMode(u *ui, p plan, base options) {
 	u.opts = base
+	if u.rich {
+		runRich(u, p)
+		return
+	}
 	switch p.mode {
+	case modePast:
+		r, ok := choosePast(u)
+		if !ok {
+			return
+		}
+		u.query = r.Query
+		if r.Spread != nil {
+			walk(u, r)
+			return
+		}
+		u.pile.reversals = r.Reversals
+		u.pile.without(r.Positions)
+		drawOn(u, r)
 	case modeCarousel:
 		u.opts.dwell = p.dwell
 		u.opts.detail = true
@@ -337,6 +389,8 @@ func pickMode(u *ui, modeFlag string, f runFlags) (plan, error) {
 		return p, nil
 	}
 	switch m {
+	case modePast:
+		return p, nil
 	case modeExplore:
 		if p.dwell > 0 {
 			p.mode = modeCarousel
@@ -353,7 +407,7 @@ func pickMode(u *ui, modeFlag string, f runFlags) (plan, error) {
 		}
 		return p, nil
 	}
-	return plan{}, fmt.Errorf("unknown -mode %q: want %s, freeform, explore, or carousel", modeFlag, spreadNames())
+	return plan{}, fmt.Errorf("unknown -mode %q: want %s, freeform, explore, carousel, or past", modeFlag, spreadNames())
 }
 
 // queryString prefers an explicit -query flag; failing that, it falls back to
