@@ -349,7 +349,7 @@ func waitReadable(timeout time.Duration) (bool, error) {
 	var fds syscall.FdSet
 	fds.Bits[0] = 1
 	tv := syscall.NsecToTimeval(timeout.Nanoseconds())
-	err := syscall.Select(1, &fds, nil, nil, &tv)
+	err := selectRead(1, &fds, &tv)
 	if err == syscall.EINTR {
 		// A signal arrived while select(2) was waiting — our own SIGWINCH
 		// handler fires one on every resize — and interrupted it before the
