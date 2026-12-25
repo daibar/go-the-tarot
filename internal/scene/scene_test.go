@@ -2,6 +2,7 @@ package scene
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -57,7 +58,12 @@ func TestWorldbuildingPlaces(t *testing.T) {
 		for a := 1; a <= 3; a++ {
 			for b := 1; b <= 3; b++ {
 				ps := Places("worldbuilding", a, b, a+b+4, tall)
-				low := ps[a+b:]
+				old := Places(NPCsSecond, a, b, a+b+4, tall)
+				if !slices.Equal(ps, slices.Concat(old[:a], old[a+b:], old[a:a+b])) {
+					t.Errorf("%d+%d: an older reading lies differently", a, b)
+				}
+				low := ps[a : a+4]
+				ps = old // starters, then NPCs, for what follows
 				for i := 1; i < 4; i++ {
 					if low[i].Y != low[0].Y || low[i].X <= low[i-1].X {
 						t.Errorf("%d+%d: the bottom row is not a row", a, b)

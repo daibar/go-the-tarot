@@ -30,6 +30,10 @@ type Slot struct {
 	Across bool
 }
 
+// NPCsSecond is the worldbuilding spread as older saved readings have it, with
+// the NPCs dealt straight after the starters instead of last.
+const NPCsSecond = "worldbuilding-npcs-second"
+
 // Places lays out a reading of n cards. tall is for screens higher than wide.
 func Places(spread string, trumps, courts, n int, tall bool) []Slot {
 	const dx, dy = cardW + 0.42, cardH + 0.36
@@ -54,7 +58,7 @@ func Places(spread string, trumps, courts, n int, tall bool) []Slot {
 		}
 		return all[:min(n, len(all))]
 	}
-	if spread == "worldbuilding" {
+	if spread == "worldbuilding" || spread == NPCsSecond {
 		// The starters at the top left and the NPCs at the far right; under
 		// them archetypes, conflicts, motivations and goals. A screen too
 		// narrow for the whole top row takes it two and two.
@@ -72,12 +76,20 @@ func Places(spread string, trumps, courts, n int, tall bool) []Slot {
 		for i := 0; i < trumps; i++ {
 			at(float64(i%wide), i/wide)
 		}
-		for i := 0; i < courts; i++ {
-			inRow := min(wide, courts-i/wide*wide)
-			at(float64(across-inRow+i%wide), i/wide)
+		npcs := func() {
+			for i := 0; i < courts; i++ {
+				inRow := min(wide, courts-i/wide*wide)
+				at(float64(across-inRow+i%wide), i/wide)
+			}
+		}
+		if spread == NPCsSecond {
+			npcs()
 		}
 		for i := 0; i < 4; i++ {
 			at(float64(across-4)/2+float64(i), top)
+		}
+		if spread != NPCsSecond {
+			npcs()
 		}
 		return out[:min(n, len(out))]
 	}

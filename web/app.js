@@ -199,7 +199,7 @@
   // --- the table ----------------------------------------------------------------------------------
   // a free form reading shows the cards of the latest shuffle
   const first = () => (reading && reading.spread === 'freeform' && reading.cards.length ? Math.floor((reading.cards.length - 1) / T.DECK) * T.DECK : 0);
-  const places = (n) => ({ spread: reading ? reading.spread : '', trumps: reading?.trumps || 0, courts: reading?.courts || 0, n, tall: innerHeight > innerWidth });
+  const places = (n) => ({ spread: !reading ? '' : T.npcsSecond(reading) ? 'worldbuilding-npcs-second' : reading.spread, trumps: reading?.trumps || 0, courts: reading?.courts || 0, n, tall: innerHeight > innerWidth });
   const save = () => { if (!T.put(reading) && reading.cards.length) tell('This reading could not be saved here.'); };
   function lay(deal) {
     const on = reading ? reading.cards.slice(first()) : [];

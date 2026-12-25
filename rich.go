@@ -136,6 +136,9 @@ func (v *richTable) places() ([]scene.Slot, []int) {
 	if v.r.Spread != nil {
 		spread = v.r.Spread.Key
 		trumps, courts = pulled(v.r.Spread)
+		if v.r.toSave().NPCsSecond() {
+			spread = scene.NPCsSecond
+		}
 	} else {
 		drawn = drawn[v.first():]
 	}

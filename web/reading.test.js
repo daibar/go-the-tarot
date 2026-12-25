@@ -48,6 +48,17 @@ test('deals fair, whole spreads', () => {
   }
 });
 
+test('deals the NPCs last, and opens older readings that had them second', () => {
+  const decks = (r) => T.spreadOf(r).positions.map((p) => p.deck).join();
+  const r = T.deal({ spread: 'worldbuilding', trumps: 2, courts: 1, reversals: true });
+  assert.equal(decks(r), 'Major Arcana,Major Arcana,Pentacles,Swords,Cups,Wands,Court Cards');
+  box[KEY] = fixture;
+  assert.equal(decks(T.list()[1]), decks({ spread: 'worldbuilding', trumps: 2, courts: 1, cards: [2, 99, 33] }));
+  const old = { ...r, cards: [2, 99, 142, 37, 129, 23, 65] };
+  assert.equal(decks(old), 'Major Arcana,Major Arcana,Court Cards,Pentacles,Swords,Cups,Wands');
+  T.spreadOf(old).positions.forEach((p, i) => assert.ok(p.draw.includes(T.upright(old.cards[i]))));
+});
+
 test('free form goes through the whole deck before a card comes back', () => {
   const r = T.deal({ spread: 'freeform', reversals: true });
   for (let i = 0; i < 156; i++) T.draw(r);

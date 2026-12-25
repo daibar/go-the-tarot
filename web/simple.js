@@ -62,15 +62,15 @@
   // the worldbuilding spread as it lies on a table: starters at the top left,
   // NPCs at the far right, and the four suits under them
   function layout(r) {
-    var t = el('table', '', 'lay'), ps = T.spreadOf(r).positions, across = 4, wide = 2, top, row, i, cells = {};
+    var t = el('table', '', 'lay'), ps = T.spreadOf(r).positions, across = 4, wide = 2, top, row, i, cells = {}, second = T.npcsSecond(r);
     if (r.trumps + r.courts <= 4) wide = 3;
     top = Math.ceil(Math.max(r.trumps, r.courts) / wide);
     for (i = 0; i < r.trumps; i++) cells[Math.floor(i / wide) + ',' + i % wide] = i;
     for (i = 0; i < r.courts; i++) {
       row = Math.floor(i / wide);
-      cells[row + ',' + (across - Math.min(wide, r.courts - row * wide) + i % wide)] = r.trumps + i;
+      cells[row + ',' + (across - Math.min(wide, r.courts - row * wide) + i % wide)] = r.trumps + (second ? 0 : 4) + i;
     }
-    for (i = 0; i < 4; i++) cells[top + ',' + i] = r.trumps + r.courts + i;
+    for (i = 0; i < 4; i++) cells[top + ',' + i] = r.trumps + (second ? r.courts : 0) + i;
     function cell(tr, at) {
       var td = tr.insertCell(-1), b, s, e;
       if (at === undefined) return;

@@ -80,6 +80,7 @@ func init() {
 	for t := minPulls; t <= maxPulls; t++ {
 		for c := minPulls; c <= maxPulls; c++ {
 			add(fmt.Sprintf("worldbuilding-%d-%d", t, c), worldbuildingSpreadFor(t, c))
+			add(fmt.Sprintf("worldbuilding-%d-%d-npcs-second", t, c), worldbuildingOrder(t, c, true))
 		}
 	}
 	b, err := json.Marshal(out)

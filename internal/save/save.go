@@ -11,7 +11,9 @@
 //	  "query":     the question, or ""
 //	  "reversals": whether cards may come up reversed
 //	  "cards":     in the order of the spread, as assets/number_cards.dat
-//	               numbers them: 1-78, and 78 more when reversed
+//	               numbers them: 1-78, and 78 more when reversed.
+//	               Worldbuilding: starters, Pentacles, Swords, Cups, Wands,
+//	               NPCs; older readings have the NPCs second (NPCsSecond)
 //	  "turned":    how many of them have been turned over so far
 //	  "journal":   the reader's own note, or ""
 //	}]}
@@ -63,6 +65,16 @@ func (r Reading) Size() int {
 		return r.Trumps + r.Courts + 4
 	}
 	return 0
+}
+
+// NPCsSecond tells a worldbuilding reading from when the NPCs were dealt right
+// after the starters: a court card lies where the first Pentacle now goes.
+func (r Reading) NPCsSecond() bool {
+	if r.Spread != "worldbuilding" || r.Trumps < 0 || r.Trumps >= len(r.Cards) {
+		return false
+	}
+	n := (r.Cards[r.Trumps]-1)%78 + 1
+	return n > 22 && (n-23)%14 >= 10
 }
 
 // Valid reports whether every version can open the reading.

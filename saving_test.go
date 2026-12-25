@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/daibar/go-the-tarot/internal/save"
@@ -84,6 +85,43 @@ func TestEveryReadingIsWhole(t *testing.T) {
 		u.pile.gather()
 		if r := newReading(u.deck, u.pile, s, "", nil); len(r.Positions) != s.Len() {
 			t.Fatalf("reading %d has %d cards", i, len(r.Positions))
+		}
+	}
+}
+
+// New readings deal the NPCs last; ones saved when they came second keep their
+// order, their cards and how far they had got.
+func TestNPCsAreDealtLast(t *testing.T) {
+	u := savingUI(t)
+	for a := minPulls; a <= maxPulls; a++ {
+		for b := minPulls; b <= maxPulls; b++ {
+			for _, second := range []bool{false, true} {
+				u.pile.gather()
+				s := worldbuildingOrder(a, b, second)
+				r := newReading(u.deck, u.pile, s, "", nil)
+				r.At, r.Turned = save.Now(), a+1
+				back := fromSave(u.deck, r.toSave())
+				if !reflect.DeepEqual(back.toSave(), r.toSave()) {
+					t.Fatalf("%d+%d came back changed", a, b)
+				}
+				from, places := a+4, layoutFor(back.Spread)
+				if second {
+					from = a
+				}
+				for i, p := range back.Positions {
+					def := back.Spread.Positions[i]
+					npc := i >= from && i < from+b
+					if got := def.deckName() == "Court Cards"; got != npc {
+						t.Errorf("%d+%d second=%v: card %d is %s", a, b, second, i, def.Name)
+					}
+					if !slices.Contains(def.Draw, p.Card.ImageNumber()) {
+						t.Errorf("%d+%d second=%v: %s lies on %s", a, b, second, p.Card.Name, def.Name)
+					}
+					if top := places[i].row == 0; top != (npc || i < a) {
+						t.Errorf("%d+%d second=%v: %s is in the wrong row", a, b, second, def.Name)
+					}
+				}
+			}
 		}
 	}
 }

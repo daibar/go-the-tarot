@@ -44,7 +44,7 @@ func (r *Reading) toSave() save.Reading {
 func fromSave(deck *Deck, s save.Reading) *Reading {
 	r := &Reading{Query: s.Query, Journal: s.Journal, At: s.At, Reversals: s.Reversals, Turned: s.Turned}
 	if s.Spread == worldbuildingKey {
-		r.Spread = worldbuildingSpreadFor(s.Trumps, s.Courts)
+		r.Spread = worldbuildingOrder(s.Trumps, s.Courts, s.NPCsSecond())
 	} else {
 		r.Spread = spreads[s.Spread]
 	}

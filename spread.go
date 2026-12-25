@@ -171,10 +171,17 @@ func resolveCount(n int) (int, error) {
 }
 
 // worldbuildingSpreadFor builds a worldbuilding spread: trumps Adventure
-// Starters off the Major Arcana and courts NPCs off the court cards, ahead of
-// the fixed Character Archetypes, Conflicts, National Motivations, and Goals & World
-// positions. Each of trumps and courts is meant to be 1-3.
+// Starters off the Major Arcana and courts NPCs off the court cards, either
+// side of the fixed Character Archetypes, Conflicts, National Motivations, and
+// Goals & World positions. Each of trumps and courts is meant to be 1-3.
 func worldbuildingSpreadFor(trumps, courts int) *Spread {
+	return worldbuildingOrder(trumps, courts, false)
+}
+
+// worldbuildingOrder is that spread with the NPCs dealt last, or straight after
+// the starters: the order before Christmas 2026, which saved readings from then
+// are still in.
+func worldbuildingOrder(trumps, courts int, npcsSecond bool) *Spread {
 	type slot struct {
 		label, meaning string
 		draw           []int
@@ -189,14 +196,18 @@ func worldbuildingSpreadFor(trumps, courts int) *Spread {
 			"Drawn from the Major Arcana. Each trump names a quest seed: the force or event setting this adventure in motion, from a rogue mage reshaping reality to the dead rising to settle unfinished business.",
 			majorArcana})
 	}
+	var npcs []slot
 	for i := 1; i <= courts; i++ {
 		label := "NPC"
 		if courts > 1 {
 			label = fmt.Sprintf("NPC (%d of %d)", i, courts)
 		}
-		slots = append(slots, slot{label,
+		npcs = append(npcs, slot{label,
 			"Drawn from the court cards, Page through King across all four suits. A specific person in the world: an ally, rival, mentor, or enemy, whose suit colors their domain and whose reversal turns them adversarial.",
 			courtCards})
+	}
+	if npcsSecond {
+		slots = append(slots, npcs...)
 	}
 	slots = append(slots,
 		slot{"Character Archetypes",
@@ -212,6 +223,9 @@ func worldbuildingSpreadFor(trumps, courts int) *Spread {
 			"Drawn from the Wands, Ace through Ten. What is being built, defended, or pursued, and the shape it gives the world around it.",
 			wandsPips},
 	)
+	if !npcsSecond {
+		slots = append(slots, npcs...)
+	}
 
 	positions := make([]PositionDef, len(slots))
 	for i, s := range slots {

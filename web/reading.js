@@ -79,8 +79,14 @@
   }
   function facing(n, reversals) { return reversals && fair(2) ? n + DECK : n; }
   function upright(n) { return n > DECK ? n - DECK : n; }
+  // older worldbuilding readings had the NPCs dealt second, not last: a court
+  // card lies where the first Pentacle now goes
+  function npcsSecond(r) {
+    var n = r.spread === 'worldbuilding' && r.cards.length > r.trumps ? upright(r.cards[r.trumps]) : 0;
+    return n > 22 && (n - 23) % 14 >= 10;
+  }
   function spreadOf(r) {
-    return DATA.spreads[r.spread === 'worldbuilding' ? 'worldbuilding-' + r.trumps + '-' + r.courts : r.spread] || null;
+    return DATA.spreads[r.spread === 'worldbuilding' ? 'worldbuilding-' + r.trumps + '-' + r.courts + (npcsSecond(r) ? '-npcs-second' : '') : r.spread] || null;
   }
   // a new reading; a free form one starts without cards, and isn't saved until it has one
   function deal(o) {
@@ -130,6 +136,6 @@
 
   root.Tarot = {
     DECK: DECK, get: get, set: set, list: list, put: put, merge: merge, find: find, valid: valid, text: function () { return get('save') || ''; },
-    deal: deal, draw: draw, left: left, upright: upright, spreadOf: spreadOf, card: card, words: words, place: place, title: title, when: when, heading: heading
+    deal: deal, draw: draw, left: left, upright: upright, spreadOf: spreadOf, npcsSecond: npcsSecond, card: card, words: words, place: place, title: title, when: when, heading: heading
   };
 })(typeof window !== 'undefined' ? window : globalThis);

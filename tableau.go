@@ -49,16 +49,20 @@ func worldbuildingLayout(s *Spread) []slot {
 			courts++
 		}
 	}
-	width := max(4, trumps+courts)
 	places := make([]slot, 0, len(s.Positions))
-	for c := range trumps {
-		places = append(places, slot{0, c})
-	}
-	for c := range courts {
-		places = append(places, slot{0, width - courts + c})
-	}
-	for c := range 4 {
-		places = append(places, slot{1, c})
+	starter, npc, suit := 0, max(4, trumps+courts)-courts, 0
+	for _, def := range s.Positions { // in whichever order they were dealt
+		switch {
+		case slices.Equal(def.Draw, majorArcana):
+			places = append(places, slot{0, starter})
+			starter++
+		case slices.Equal(def.Draw, courtCards):
+			places = append(places, slot{0, npc})
+			npc++
+		default:
+			places = append(places, slot{1, suit})
+			suit++
+		}
 	}
 	return places
 }
