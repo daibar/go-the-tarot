@@ -111,10 +111,20 @@ back at you, what it is telling you, and what to carry out of it.
 
 The worldbuilding spread is a solo GM's tool, adapted from the Next-Level Solo
 GM supplement of the same name: an adventure starter off the Major Arcana, an
-NPC off the court cards, then a character archetype, a conflict, a motivation,
-and a goal, each off its own suit's pip cards (Pentacles, Swords, Cups, and
+NPC off the court cards, then character archetypes, conflicts, national
+motivations, and goals and the world, each off its own suit's pip cards (Pentacles, Swords, Cups, and
 Wands in turn). Unlike the other spreads, each of its positions only draws from
 that slice of the deck rather than the pile at large.
+
+    [Adventure Starter(s)]                                    [NPCs]
+     Major Arcana                                             Court Cards
+
+    [Character Archetypes] [Conflicts] [National Motivations] [Goals & World]
+     Pentacles              Swords      Cups                   Wands
+
+The top row is what sets the adventure off and the key forces in it; the bottom
+row is the archetypes, conflicts, motivations, goals and the world itself. Every
+version lays it out this way.
 
 Picking it from the menu asks two more questions before reversals: how many
 Adventure Starters to pull off the Major Arcana, and how many NPCs to pull off

@@ -54,12 +54,35 @@ func Places(spread string, trumps, courts, n int, tall bool) []Slot {
 		}
 		return all[:min(n, len(all))]
 	}
+	if spread == "worldbuilding" {
+		// The starters at the top left and the NPCs at the far right; under
+		// them archetypes, conflicts, motivations and goals. A screen too
+		// narrow for the whole top row takes it two and two.
+		across, wide := max(4, trumps+courts), 3
+		if tall && across > 4 {
+			across, wide = 4, 2
+		}
+		top := (max(trumps, courts) + wide - 1) / wide
+		var out []Slot
+		at := func(col float64, row int) {
+			// captions go under the cards, so the rows stand further apart
+			// and higher, to keep the last ones inside the trim
+			out = append(out, Slot{X: (col - float64(across-1)/2) * dx, Y: (float64(top)/2-float64(row))*(cardH+0.95) + 0.37})
+		}
+		for i := 0; i < trumps; i++ {
+			at(float64(i%wide), i/wide)
+		}
+		for i := 0; i < courts; i++ {
+			inRow := min(wide, courts-i/wide*wide)
+			at(float64(across-inRow+i%wide), i/wide)
+		}
+		for i := 0; i < 4; i++ {
+			at(float64(across-4)/2+float64(i), top)
+		}
+		return out[:min(n, len(out))]
+	}
 	var rows []int
 	switch {
-	case spread == "worldbuilding" && tall:
-		rows = []int{trumps, courts, 2, 2}
-	case spread == "worldbuilding":
-		rows = []int{trumps + courts, 4}
 	case n <= 3:
 		rows = []int{n}
 	default:
@@ -265,6 +288,16 @@ func (q sheet) into() (func(x, y float64) (u, v float64), bool) {
 		x, y = x-q.x, y-q.y
 		return (x*q.uy - y*q.ux) / det, (y*q.rx - x*q.ry) / det
 	}, true
+}
+
+// Under gives the place just below each card where it lies on the table, and
+// how wide (in columns) and high (in rows) a caption there may be.
+func (s *Scene) Under() (spots [][2]float64, w, h float64) {
+	for _, l := range s.slots {
+		x, y := s.project(vec{l.X, l.Y - cardH/2, 0})
+		spots = append(spots, [2]float64{x, y / s.asp})
+	}
+	return spots, (cardW + 0.36) * s.unit, 0.9 * sinT * s.unit / s.asp
 }
 
 // At finds the card under a place on the screen, or -1.

@@ -36,8 +36,8 @@ var layouts = map[string][]slot{
 
 // worldbuildingLayout places a worldbuilding spread: however many Adventure
 // Starters were pulled along the top left, however many NPCs along the top
-// right, and the fixed Character Archetype, Conflict, Motivation, and Goal &
-// The World row underneath. The top row widens to fit both groups without
+// right, and the fixed Character Archetypes, Conflicts, National Motivations, and
+// Goals & World row underneath. The top row widens to fit both groups without
 // them overlapping when more than one of either was pulled.
 func worldbuildingLayout(s *Spread) []slot {
 	var trumps, courts int

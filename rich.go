@@ -240,6 +240,8 @@ func (v *richTable) run() {
 		lines := 0
 		if p := v.held(); p != nil && !v.u.opts.bare {
 			lines = v.write(*p)
+		} else if !moving {
+			v.captions()
 		}
 		v.paint()
 		if v.browse && v.dwell > 0 && !v.resting && time.Now().After(v.due) {
@@ -499,6 +501,37 @@ func (v *richTable) write(p Position) (more int) {
 		v.s.Text(x+w-6, y+len(show), "more v", 211, 173, 85)
 	}
 	return more
+}
+
+// captions names each place of a worldbuilding spread, and the part of the deck
+// it draws from, under its card.
+func (v *richTable) captions() {
+	if v.browse || v.u.opts.bare || v.r.Spread == nil || v.r.Spread.Key != worldbuildingKey {
+		return
+	}
+	spots, w, h := v.s.Under()
+	// clear the cloth behind all of them first, so that no name loses a letter
+	// to its neighbour's margin
+	for _, clear := range []bool{true, false} {
+		for i, p := range spots {
+			name := positionLabel(v.r.Positions[i])
+			name, _, _ = strings.Cut(name, " (") // which of several is plain to see
+			rows := strings.Split(wrap(name, int(w)), "\n")
+			deck := len(rows)
+			rows = append(rows, strings.Split(wrap(v.r.Spread.Positions[i].deckName(), int(w)), "\n")...)
+			for j, text := range rows[:min(len(rows), max(int(h), 1))] {
+				c, r := int(p[0])-len(text)/2, int(p[1])+1+j
+				switch {
+				case clear:
+					v.s.Text(c-1, r, strings.Repeat(" ", len(text)+2), 0, 0, 0)
+				case j < deck:
+					v.s.Text(c, r, text, 236, 228, 212)
+				default:
+					v.s.Text(c, r, text, 211, 173, 85)
+				}
+			}
+		}
+	}
 }
 
 func (v *richTable) hint() string {

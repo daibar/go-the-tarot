@@ -138,7 +138,22 @@
       g.fillText(String.fromCharCode(32 + i), (i + 0.5) * cw, ch * 0.54); g.restore();
     }
     painter.fit(atlas);
-    frameAt = 0;
+    frameAt = 0; names();
+  }
+
+  // the places of a worldbuilding spread, each under its card with the deck it draws from
+  function names() {
+    const on = reading && reading.spread === 'worldbuilding' && held < 0;
+    $('names').hidden = !on;
+    if (!on) return;
+    const k = innerWidth / canvas.width, u = go.under(), px = (v) => v * k + 'px';
+    $('names').style.setProperty('--w', px(u.w * cw));
+    $('names').replaceChildren(...T.spreadOf(reading).positions.map((p, i) => {
+      const d = document.createElement('div'), s = document.createElement('span');
+      d.style.left = px(u.at[i][0] * cw); d.style.top = `calc(${px(u.at[i][1] * ch)} + 3px)`; d.style.width = px(u.w * cw);
+      s.textContent = p.deck; d.append(T.place(p), s);
+      return d;
+    }));
   }
 
   function tick(ms) {
@@ -277,6 +292,7 @@
     $('menu').hidden = on; $('bar').hidden = !on; $('words').hidden = !up;
     for (const s of ['note', 'find', 'past']) $(s).hidden = true;
     $('log').setAttribute('aria-expanded', false);
+    names();
     if (!on) return;
     if (up) write(); else written = '';
     const free = reading && reading.spread === 'freeform', done = reading && !free && reading.turned >= reading.cards.length;
@@ -385,7 +401,7 @@
       // a phone's keyboard changes the height only; leave the table alone for that
       if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && Math.abs(canvas.width / Math.min(devicePixelRatio || 1, 3) - innerWidth) < 2) return;
       resize();
-      if (reading) { lay(false); if (held >= 0) go.hold(held - first(), now()); }
+      if (reading) { lay(false); names(); if (held >= 0) go.hold(held - first(), now()); }
     }, 120); });
     document.addEventListener('visibilitychange', () => { if (ac && sound) document.hidden ? ac.suspend() : ac.resume(); });
     // the simple page, or another tab, may have moved the readings on

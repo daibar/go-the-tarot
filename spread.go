@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // PositionDef describes one slot in a spread: what it is called and what it
 // signifies.
@@ -41,6 +44,20 @@ var (
 	courtCards    = append(append(append(
 		cardRange(33, 36), cardRange(47, 50)...), cardRange(61, 64)...), cardRange(75, 78)...)
 )
+
+// deckName says which part of the deck a position draws from, or "" for all.
+func (d PositionDef) deckName() string {
+	if len(d.Draw) == 0 {
+		return ""
+	}
+	for name, part := range map[string][]int{"Major Arcana": majorArcana, "Court Cards": courtCards,
+		"Pentacles": pentaclesPips, "Swords": swordsPips, "Cups": cupsPips, "Wands": wandsPips} {
+		if slices.Equal(d.Draw, part) {
+			return name
+		}
+	}
+	return ""
+}
 
 // Spread is a named layout. Freeform and explore modes use no spread at all.
 type Spread struct {
@@ -134,7 +151,7 @@ var threeSpread = &Spread{
 const (
 	worldbuildingKey   = "worldbuilding"
 	worldbuildingTitle = "Worldbuilding spread"
-	worldbuildingBlurb = "starter, NPC, archetype, conflict, motivation, goal"
+	worldbuildingBlurb = "starters and NPCs over archetypes, conflicts, motivations, goals"
 
 	minPulls = 1
 	maxPulls = 3
@@ -155,7 +172,7 @@ func resolveCount(n int) (int, error) {
 
 // worldbuildingSpreadFor builds a worldbuilding spread: trumps Adventure
 // Starters off the Major Arcana and courts NPCs off the court cards, ahead of
-// the fixed Character Archetype, Conflict, Motivation, and Goal & The World
+// the fixed Character Archetypes, Conflicts, National Motivations, and Goals & World
 // positions. Each of trumps and courts is meant to be 1-3.
 func worldbuildingSpreadFor(trumps, courts int) *Spread {
 	type slot struct {
@@ -182,16 +199,16 @@ func worldbuildingSpreadFor(trumps, courts int) *Spread {
 			courtCards})
 	}
 	slots = append(slots,
-		slot{"Character Archetype",
+		slot{"Character Archetypes",
 			"Drawn from the Pentacles, Ace through Ten. A grounded character and the setting around them: who they are in the world, and the place - crossroads, stronghold, archive, estate - where they are found.",
 			pentaclesPips},
-		slot{"Conflict",
+		slot{"Conflicts",
 			"Drawn from the Swords, Ace through Ten. The external struggle in play: a rivalry, a betrayal, a war, a theft - whatever is pulling the party into strife.",
 			swordsPips},
-		slot{"Motivation",
-			"Drawn from the Cups, Ace through Ten. What drives someone in this world from within: the longing, grief, or craving underneath their choices.",
+		slot{"National Motivations",
+			"Drawn from the Cups, Ace through Ten. What drives the peoples and powers of this world from within: the longing, grief, or craving underneath their choices.",
 			cupsPips},
-		slot{"Goal & The World",
+		slot{"Goals & World",
 			"Drawn from the Wands, Ace through Ten. What is being built, defended, or pursued, and the shape it gives the world around it.",
 			wandsPips},
 	)

@@ -51,6 +51,37 @@ func TestPlacesDoNotOverlap(t *testing.T) {
 	}
 }
 
+// Starters at the top left, NPCs at the far right, four suits in a row below.
+func TestWorldbuildingPlaces(t *testing.T) {
+	for _, tall := range []bool{false, true} {
+		for a := 1; a <= 3; a++ {
+			for b := 1; b <= 3; b++ {
+				ps := Places("worldbuilding", a, b, a+b+4, tall)
+				low := ps[a+b:]
+				for i := 1; i < 4; i++ {
+					if low[i].Y != low[0].Y || low[i].X <= low[i-1].X {
+						t.Errorf("%d+%d: the bottom row is not a row", a, b)
+					}
+				}
+				left, right := math.Inf(-1), math.Inf(1)
+				for i, p := range ps[:a+b] {
+					if p.Y <= low[0].Y {
+						t.Errorf("%d+%d: card %d is not above the bottom row", a, b, i)
+					}
+					if i < a {
+						left = math.Max(left, p.X)
+					} else {
+						right = math.Min(right, p.X)
+					}
+				}
+				if left >= right || ps[0].X > low[0].X || ps[a+b-1].X < low[3].X {
+					t.Errorf("%d+%d: starters and NPCs are not at either side", a, b)
+				}
+			}
+		}
+	}
+}
+
 func check(t *testing.T, ps []Slot) {
 	t.Helper()
 	size := func(s Slot) (float64, float64) {

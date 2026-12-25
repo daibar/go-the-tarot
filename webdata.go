@@ -29,6 +29,7 @@ func init() {
 		Name    string `json:"name"`
 		Meaning string `json:"meaning"`
 		Draw    []int  `json:"draw,omitempty"`
+		Deck    string `json:"deck,omitempty"` // the part of the deck that is
 	}
 	type spread struct {
 		Title     string     `json:"title"`
@@ -70,7 +71,7 @@ func init() {
 	add := func(key string, s *Spread) {
 		o := spread{Title: s.Title, Blurb: s.Blurb}
 		for _, p := range s.Positions {
-			o.Positions = append(o.Positions, position{p.Name, p.Meaning, p.Draw})
+			o.Positions = append(o.Positions, position{p.Name, p.Meaning, p.Draw, p.deckName()})
 		}
 		out.Spreads[key] = o
 	}

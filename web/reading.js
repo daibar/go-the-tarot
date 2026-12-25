@@ -121,6 +121,7 @@
       mindful: c.mindful
     };
   }
+  function place(p) { return p.name.replace(/^Card \d+: | \(.*/g, ''); }   // "Adventure Starter", without its number
   function title(r) { var s = spreadOf(r); return s ? s.title : 'Free form'; }
   function when(r) {
     var d = new Date(r.at);
@@ -129,6 +130,6 @@
 
   root.Tarot = {
     DECK: DECK, get: get, set: set, list: list, put: put, merge: merge, find: find, valid: valid, text: function () { return get('save') || ''; },
-    deal: deal, draw: draw, left: left, upright: upright, spreadOf: spreadOf, card: card, words: words, title: title, when: when, heading: heading
+    deal: deal, draw: draw, left: left, upright: upright, spreadOf: spreadOf, card: card, words: words, place: place, title: title, when: when, heading: heading
   };
 })(typeof window !== 'undefined' ? window : globalThis);

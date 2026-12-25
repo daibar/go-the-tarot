@@ -38,7 +38,7 @@
     button('reversed cards: ' + (reversals ? 'yes' : 'no'), function () { reversals = !reversals; this.textContent = 'reversed cards: ' + (reversals ? 'yes' : 'no'); });
     wide('Three card', 'mirror, oracle, talisman', start('three'));
     wide('Celtic cross', 'ten cards, the full spread', start('celtic'));
-    wide('Worldbuilding', 'starter, NPC, archetype, conflict, motivation, goal', start('worldbuilding'));
+    wide('Worldbuilding', 'starters and NPCs over archetypes, conflicts, motivations, goals', start('worldbuilding'));
     button('starters: ' + trumps, function () { trumps = trumps % 3 + 1; this.textContent = 'starters: ' + trumps; }); space();
     button('NPCs: ' + courts, function () { courts = courts % 3 + 1; this.textContent = 'NPCs: ' + courts; });
     wide('Free form', 'draw as many as you like', start('freeform'));
@@ -59,15 +59,41 @@
     else if (r.turned < r.cards.length) button('turn card ' + (r.turned + 1) + ' of ' + r.cards.length, function () { next(r); }, 'main');
   }
 
+  // the worldbuilding spread as it lies on a table: starters at the top left,
+  // NPCs at the far right, and the four suits under them
+  function layout(r) {
+    var t = el('table', '', 'lay'), ps = T.spreadOf(r).positions, across = 4, wide = 2, top, row, i, cells = {};
+    if (r.trumps + r.courts <= 4) wide = 3;
+    top = Math.ceil(Math.max(r.trumps, r.courts) / wide);
+    for (i = 0; i < r.trumps; i++) cells[Math.floor(i / wide) + ',' + i % wide] = i;
+    for (i = 0; i < r.courts; i++) {
+      row = Math.floor(i / wide);
+      cells[row + ',' + (across - Math.min(wide, r.courts - row * wide) + i % wide)] = r.trumps + i;
+    }
+    for (i = 0; i < 4; i++) cells[top + ',' + i] = r.trumps + r.courts + i;
+    function cell(tr, at) {
+      var td = tr.insertCell(-1), b, s, e;
+      if (at === undefined) return;
+      b = document.createElement('button'); s = document.createElement('span'); e = document.createElement('em');
+      b.appendChild(document.createTextNode(T.place(ps[at])));
+      s.appendChild(document.createTextNode(ps[at].deck)); b.appendChild(s);
+      e.appendChild(document.createTextNode(at < r.turned ? T.card(r.cards[at]).name + (r.cards[at] > T.DECK ? ' (rev)' : '') : 'face down')); b.appendChild(e);
+      b.disabled = at >= r.turned; b.onclick = function () { card(r, at); };
+      td.appendChild(b);
+    }
+    for (row = 0; row <= top; row++) { var tr = t.insertRow(-1); for (i = 0; i < across; i++) cell(tr, cells[row + ',' + i]); }
+  }
+
   function overview(r) {
     var j;
     T.set('open', r.cards.length ? r.at : ''); clear();
     el('h1', T.title(r));
     if (r.query) el('p', 'Your query was: ' + r.query, 'dim');
+    if (r.spread === 'worldbuilding') layout(r);
     r.cards.forEach(function (n, i) {
       var w = T.words(n, r, i), at = w.label || 'Draw ' + (i + 1);
       if (i < r.turned) wide(at.replace(/^Card (\d+): /, '$1. ') + ': ' + T.heading(n), w.hook, function () { card(r, i); });
-      else el('p', at.replace(/^Card (\d+): /, '$1. ') + ': face down', 'dim');
+      else if (r.spread !== 'worldbuilding') el('p', at.replace(/^Card (\d+): /, '$1. ') + ': face down', 'dim');
     });
     more(r);
     if (r.cards.length) {

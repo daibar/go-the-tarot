@@ -42,10 +42,19 @@ func main() {
 			s.Lay(places(a[0]), cards, a[2].Int(), a[3].Float(), a[4].Bool())
 			return nil
 		},
-		"add":   func(a []js.Value) any { s.Add(places(a[0]), a[1].Float()); return nil },
-		"turn":  func(a []js.Value) any { s.Turn(a[0].Int(), a[1].Int(), a[2].Float()); return nil },
-		"hold":  func(a []js.Value) any { s.Hold(a[0].Int(), a[1].Float()); return nil },
-		"at":    func(a []js.Value) any { return s.At(a[0].Float(), a[1].Float()) },
+		"add":  func(a []js.Value) any { s.Add(places(a[0]), a[1].Float()); return nil },
+		"turn": func(a []js.Value) any { s.Turn(a[0].Int(), a[1].Int(), a[2].Float()); return nil },
+		"hold": func(a []js.Value) any { s.Hold(a[0].Int(), a[1].Float()); return nil },
+		"at":   func(a []js.Value) any { return s.At(a[0].Float(), a[1].Float()) },
+		// under() says where captions go: [[column, row], ...], width, height
+		"under": func([]js.Value) any {
+			spots, w, h := s.Under()
+			at := make([]any, len(spots))
+			for i, p := range spots {
+				at[i] = []any{p[0], p[1]}
+			}
+			return map[string]any{"at": at, "w": w, "h": h}
+		},
 		"still": func(a []js.Value) any { s.Still = a[0].Bool(); return nil },
 	}
 	api := map[string]any{}
